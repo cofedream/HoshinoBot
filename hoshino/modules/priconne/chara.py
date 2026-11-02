@@ -235,21 +235,40 @@ async def download_pcr_chara_icon(sess: CommandSession):
     '''
     覆盖更新1、3、6星头像
     '''
+    name = sess.current_arg_text.strip()
+    if not name:
+        await sess.send('用法：下载角色头像 <角色名>\n例：下载角色头像 凯露')
+        return
+    ch = fromname(name)
+    if ch.id == UNKNOWN:
+        _, guess, score = guess_id(name)
+        tip = f'\n你是不是想找「{guess}」？' if score >= 60 else ''
+        await sess.send(f'未找到角色「{name}」{tip}')
+        return
+    stars = (6, 3, 1)
     try:
-        ch = fromname(sess.current_arg_text.strip())
-        assert ch.id != UNKNOWN, '未知角色名'
-        await asyncio.gather(
-            download_chara_icon(ch.id, 6),
-            download_chara_icon(ch.id, 3),
-            download_chara_icon(ch.id, 1),
-        )
-        msg = await ch.get_icon_cqcode(6) + \
-            await ch.get_icon_cqcode(3) + \
-            await ch.get_icon_cqcode(1)
-        await sess.send(msg)
+        ret = await asyncio.gather(*(download_chara_icon(ch.id, s) for s in stars))
     except Exception as e:
         logger.exception(e)
-        await sess.send(f'Error: {type(e)}')
+        await sess.send(f'「{name}」的头像更新出错了，详情见后台日志')
+        return
+    ok = [s for s, r in zip(stars, ret) if r == 0]
+    if not ok:
+        await sess.send(f'「{name}」的头像下载失败，可能是网络异常，请稍后再试')
+        return
+    msg = await ch.get_icon_cqcode(6) + \
+        await ch.get_icon_cqcode(3) + \
+        await ch.get_icon_cqcode(1)
+    if len(ok) < len(stars):
+        miss = [s for s in stars if s not in ok]
+        notes = []
+        if 6 in miss:
+            notes.append('没有六星立绘，已用低星级图代替')
+        others = [s for s in miss if s != 6]
+        if others:
+            notes.append(f'{"/".join(map(str, others))}星头像下载失败，请稍后再试')
+        msg += f'\n「{name}」' + '；'.join(notes)
+    await sess.send(msg)
 
 
 @sucmd('download-star6-chara-icon', force_private=False, aliases=('下载六星头像', '更新六星头像'))
@@ -266,8 +285,17 @@ async def download_star6_chara_icon(sess: CommandSession):
             if not res.exist:
                 tasks.append(download_chara_icon(id_, 6))
         ret = await asyncio.gather(*tasks)
+        if not ret:
+            await sess.send('所有角色的六星头像都已存在，无需更新')
+            return
         succ = sum(r == 0 for r in ret)
-        await sess.send(f'ok! downloaded {succ}/{len(ret)} icons.')
+        fail = len(ret) - succ
+        if fail:
+            msg = f'更新完成：成功 {succ} 张，失败 {fail} 张六星头像' \
+                '\n失败的可能是网络异常，也可能是该角色尚未实装六星'
+        else:
+            msg = f'更新完成：成功下载 {succ} 张六星头像'
+        await sess.send(msg)
     except Exception as e:
         logger.exception(e)
-        await sess.send(f'Error: {type(e)}')
+        await sess.send('更新六星头像出错了，详情见后台日志')
