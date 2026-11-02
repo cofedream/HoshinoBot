@@ -1,6 +1,6 @@
 # HoshinoBot
 [![License](https://img.shields.io/github/license/Ice9Coffee/HoshinoBot)](LICENSE)
-![Python Version](https://img.shields.io/badge/python-3.8+-blue)
+![Python Version](https://img.shields.io/badge/python-3.10-blue)
 ![Nonebot Version](https://img.shields.io/badge/nonebot-1.6.0%2B%2C%202.0.0---blue)
 
 [![试用/赞助群](https://img.shields.io/badge/试用/赞助-Hoshinoのお茶会-brightgreen)](https://jq.qq.com/?_wv=1027&k=eYGgrL4A)
@@ -144,7 +144,7 @@ QQ群[![试用/赞助群](https://img.shields.io/badge/试用/赞助-Hoshinoの�
 #### Windows 部署
 
 1. 安装下面的软件/工具
-    - Python 3.8：https://www.python.org/downloads/windows/
+    - Python 3.10：https://www.python.org/downloads/windows/
     - Git：https://git-scm.com/download/win
     - Notepad++：https://notepad-plus-plus.org/downloads/
 
@@ -155,11 +155,12 @@ QQ群[![试用/赞助群](https://img.shields.io/badge/试用/赞助-Hoshinoの�
     ```powershell
     git clone https://github.com/Ice9Coffee/HoshinoBot.git
     cd HoshinoBot
-    py -3.8 -m pip install -r requirements.txt
+    py -3.10 -m pip install -r requirements.txt -c constraints.txt
     ```
+    >`requirements.txt` 是允许的版本范围，`constraints.txt` 锁定实际安装的版本，请在 Python 3.10 下使用。  
     >若此处有报错信息，请务必解决，将错误信息复制到百度搜索一般即可找到解决办法。  
     >
-    >若安装python依赖库时下载速度缓慢，可以尝试使用`py -3.8 -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt`
+    >若安装python依赖库时下载速度缓慢，可以尝试使用`py -3.10 -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt -c constraints.txt`
 
 4. 回到资源管理器，进入`hoshino`文件夹，将`config_example`文件夹复制一份，重命名为`config`，然后右键使用Notepad++打开其中的`__bot__.py`，按照其中的注释说明进行编辑。
 
@@ -168,7 +169,7 @@ QQ群[![试用/赞助群](https://img.shields.io/badge/试用/赞助-Hoshinoの�
 5. 回到powershell，输入以下命令，启动 HoshinoBot
 
     ```powershell
-    py -3.8 run.py
+    py -3.10 run.py
     ```
 
     > 若能看到日志`INFO: Running on 127.0.0.1:8080`，说明HoshinoBot启动成功。您可以忽略启动时的WARNING信息。如果出现ERROR，说明部分功能可能加载失败。
@@ -223,18 +224,18 @@ QQ群[![试用/赞助群](https://img.shields.io/badge/试用/赞助-Hoshinoの�
 
 > CentOS已停止更新，推荐使用Ubuntu 20.04或Debian。
 
-1. 安装 Python 3.8
+1. 安装 Python 3.10
 
     ```bash
-    # Ubuntu or Debian
-    sudo apt install python3.8
+    # Ubuntu or Debian（若源里没有 3.10，请使用 deadsnakes PPA）
+    sudo apt install python3.10 python3.10-venv
     ```
 
 2. 克隆本仓库并安装依赖包
     ```bash
     git clone https://github.com/Ice9Coffee/HoshinoBot.git
     cd HoshinoBot
-    python3.8 -m pip install -r requirements.txt
+    python3.10 -m pip install -r requirements.txt -c constraints.txt
     ```
 
 3. 编辑配置文件
@@ -248,7 +249,7 @@ QQ群[![试用/赞助群](https://img.shields.io/badge/试用/赞助-Hoshinoの�
 
 4. 运行HoshinoBot
     ```bash
-    python3.8 run.py
+    python3.10 run.py
     ```
 
     > 你需要在tmux或screen中运行。
