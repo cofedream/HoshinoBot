@@ -15,7 +15,9 @@ sv_help = '''
 官方四格漫画更新(日文)
 [官漫132] 阅览指定话
 '''.strip()
-sv = Service('pcr-comic', help_=sv_help, bundle='pcr订阅')
+# 官漫更新推送默认关闭：如需启用，群内发送「启用 pcr-comic」，
+# 或修改 ~/.hoshino/service_config/pcr-comic.json 中的 enable_on_default / enable_group
+sv = Service('pcr-comic', help_=sv_help, bundle='pcr订阅', enable_on_default=False)
 
 def load_index():
     with open(R.get('img/priconne/comic/index.json').path, encoding='utf8') as f:
@@ -102,6 +104,10 @@ async def update_seeker():
     轮询官方四格漫画更新
     若有更新则推送至订阅群
     '''
+    # 默认关闭时 enable_group 为空，此时无需爬取，直接跳过
+    if not sv.enable_on_default and not sv.enable_group:
+        return
+
     index_api = 'https://comic.priconne-redive.jp/api/index'
     index = load_index()
 

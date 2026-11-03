@@ -1,11 +1,16 @@
 from hoshino import Service, util
 from .spider import *
 
-svtw = Service('pcr-news-tw', bundle='pcr订阅', help_='台服官网新闻')
-svbl = Service('pcr-news-bili', bundle='pcr订阅', help_='B服官网新闻')
-svjp = Service('pcr-news-jp', bundle='pcr订阅', help_='日服官网新闻')
+# 新闻推送默认关闭：如需启用，群内发送「启用 pcr-news-tw」等，
+# 或修改 ~/.hoshino/service_config/pcr-news-*.json 中的 enable_on_default / enable_group
+svtw = Service('pcr-news-tw', bundle='pcr订阅', help_='台服官网新闻', enable_on_default=False)
+svbl = Service('pcr-news-bili', bundle='pcr订阅', help_='B服官网新闻', enable_on_default=False)
+svjp = Service('pcr-news-jp', bundle='pcr订阅', help_='日服官网新闻', enable_on_default=False)
 
 async def news_poller(spider:BaseSpider, sv:Service, TAG):
+    # 默认关闭时 enable_group 为空，此时无需爬取，直接跳过
+    if not sv.enable_on_default and not sv.enable_group:
+        return
     if not spider.item_cache:
         await spider.get_update()
         sv.logger.info(f'{TAG}新闻缓存为空，已加载至最新')
