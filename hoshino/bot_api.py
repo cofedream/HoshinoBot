@@ -9,6 +9,10 @@
   异常只会进日志，用户在聊天里什么都看不到；
 - ``set_group_leave``：官方平台没有退群 API；这里不调用 adapter，记 WARN 后抛
   ``CQHttpError``，让插件的“失败群”清单如实反映操作失败，而不是伪造成功。
+- ``call_action``：kanna 的 ``导出原始box`` / 一键规划等命令直接调
+  ``bot.call_action(action='upload_group_file')``；官方平台没有群文件上传
+  （spec §6），这里给出用户可见的“不可用”提示，然后抛 ``FinishedException``
+  中断当前 handler——否则 handler 会继续发“文件已上传至群文件”，谎报成功。
 
 这些方法补在插件实际拿到的门面 :class:`hoshino.HoshinoBot` 上；已在门面/父类
 上存在同名方法时保持原实现，避免覆盖后续票据说要补的真实实现。
@@ -99,10 +103,45 @@ async def _set_group_leave(self, *, group_id, self_id=None, **kwargs):
         '请群管理员手动移除本 bot')
 
 
+#: 官方平台没有、但插件会直接 ``bot.call_action`` 的 action。
+UNAVAILABLE_ACTIONS = {
+    'upload_group_file': '官方平台不支持上传群文件（upload_group_file，不可用）',
+}
+
+
+async def _call_action(self, action, **params):
+    """nb1 ``bot.call_action``：不可用 action 给提示后中断 handler。
+
+    kanna 的群文件命令没有 try/except，抛 ``CQHttpError`` 只会进日志、用户
+    看不到任何东西；这里先发一条用户可见的提示，再用 ``FinishedException``
+    中断，确保后续“文件已上传”的假成功提示不会发出。
+    """
+    unavailable = UNAVAILABLE_ACTIONS.get(action)
+    if unavailable is None:
+        return await self.call_api(action, **params)
+
+    from .compat.exception import FinishedException
+
+    group_id = params.get('group_id')
+    name = params.get('name') or params.get('file') or ''
+    logger.warning(
+        f'{unavailable}：action={action} group_id={group_id} name={name}；'
+        '未调用 adapter，改为发送不可用提示')
+    message = (f'{unavailable}，本次操作未执行。'
+               f'请改用文本/图片输出，或让管理员手动导出。')
+    if group_id is not None:
+        try:
+            await self.send_group_msg(group_id=group_id, message=message)
+        except Exception as exc:  # 提示本身失败也不能把 handler 带崩
+            logger.warning(f'发送 upload_group_file 不可用提示失败：{exc!r}')
+    raise FinishedException(action)
+
+
 _METHODS = {
     'get_group_list': _get_group_list,
     'get_friend_list': _get_friend_list,
     'set_group_leave': _set_group_leave,
+    'call_action': _call_action,
 }
 
 

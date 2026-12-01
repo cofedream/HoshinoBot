@@ -28,3 +28,17 @@ zhconv==1.4.3
 pygtrie==2.5.0
 apscheduler==3.11.3
 pytz==2026.6
+
+# 插件运行时依赖（ticket 16：kanna）
+# - SQLAlchemy / sqlmodel / aiosqlite：kanna 17 张表的主库（resource/data/data.db）
+# - pandas：support_query 读 rank_exp.csv（导出/一键规划）
+# - pycryptodome / msgpack：client 登录解密与响应解包
+# - Pillow：kanna 图片输出（成员名单/刀表）；kanna 未用 Pillow 10 移除的 getsize()
+# - loguru 已在上方固定；util/monitor_registry 也依赖它
+SQLAlchemy>=2.0,<2.1
+sqlmodel>=0.0.16,<1.0
+aiosqlite>=0.19
+pandas>=2.0,<3.0
+pycryptodome>=3.19
+msgpack>=1.0
+Pillow>=9.5
