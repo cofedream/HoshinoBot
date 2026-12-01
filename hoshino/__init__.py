@@ -110,6 +110,24 @@ def init(*, driver: str | None = None, **kwargs):
     nonebot.init(**kwargs)
     driver_obj = nonebot.get_driver()
 
+    # ticket 10/18 接线：生产启动必须能用身份解析器；否则第一条事件才炸，
+    # 现场表现为“bot 活着但所有群命令无响应”。HOSHINO_INIT_ONLY=1 是离线冒烟
+    # 开关（run.py 不进入事件循环），保持不要求身份库。
+    # 放在 nonebot.init 之后：.env 里的 HOSHINO_IDMAP_DB 已被加载进 os.environ。
+    if not os.environ.get('HOSHINO_INIT_ONLY'):
+        from .compat.identity import get_identity_resolver
+
+        try:
+            get_identity_resolver()
+        except Exception as exc:
+            raise RuntimeError(
+                'hoshino.init() 身份解析器自检失败：HOSHINO_IDMAP_DB 未设置、'
+                '文件不存在或无法打开。请先运行 scripts/nb2/import_idmap.py '
+                '生成身份库，并在 .env 设置 '
+                'HOSHINO_IDMAP_DB=~/.hoshino/nb2-identity.sqlite3。'
+                f'（底层错误：{exc}）'
+            ) from exc
+
     from nonebot.adapters.qq import Adapter
 
     driver_obj.register_adapter(Adapter)

@@ -141,3 +141,6 @@ venv.bak/
 # mypy
 .mypy_cache/
 hoshino/modules/pcrjjc2
+
+# 身份采集真实数据不入库；模板见 identity/overrides.tsv.example
+.scratch/nb2-migration/identity/overrides.tsv

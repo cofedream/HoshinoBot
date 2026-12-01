@@ -31,7 +31,8 @@
    ```
 
    - 目标：`P01/P04/P05/P06/P07/P10/P11` PASS。
-   - `P02 WARN`（还在 master）与 `P08 FAIL`（`.env` 仍是测试应用）在 D-1 属**预期**；
+   - `P02 WARN`（还在 master）、`P08 FAIL`（`.env` 仍是测试应用）与 `P12 FAIL`
+     （`.env` 尚未写 `HOSHINO_IDMAP_DB`）在 D-1 属**预期**；
      窗口内切分支、换 `.env` 后重跑，必须 `0 FAIL`。
    - `P09 FAIL` 说明 `run.py` 缺 NO_PROXY 清洗，不应发生；确认部署的是
      `feat/nb2-migration` 的 tip。
@@ -53,10 +54,13 @@
    DRIVER=~httpx+~websockets
    QQ_BOTS='[{"id":"1906062656","secret":"<生产 secret>", ...}]'
    HOSHINO_SELF_ID=4011264549
+   # 指向第 4 步导入的身份库；hoshino.init() 启动时自检，未设置/文件不存在会拒绝启动
+   HOSHINO_IDMAP_DB=~/.hoshino/nb2-identity.sqlite3
    # 不要设置 QQ_IS_SANDBOX，或设为 false
    ```
 
    放在仓库外（如 `~/nb2-cutover.env`），窗口内再替换 `.env`；`--check --env-file` 可提前校验。
+   预检 `P12` 会检查 `HOSHINO_IDMAP_DB` 已写进 `.env`。
 
 4. **身份侧准备（ticket 11）**：按 `docs/nb2-identity-cutover.md` §1–§5 完成
    超管采集 → `overrides.tsv` → 认领码 → `rekey_config.py` 重键与人工安装；
@@ -123,9 +127,10 @@ git rev-parse --short HEAD                 # 记录到证据
     --target ~/.hoshino/nb2-identity.sqlite3 --dry-run
 ```
 
-**dry-run 验证**：`将导入 42 条`、`丢弃 4 条`（42 **不含**切流前补采数）；
+**dry-run 验证**：`将导入 42 + 补采数 条`、`丢弃 4 条`（补采数是切流前补进 idmap 快照的新增身份）；
 `override` 条数 = 1（默认 pin）+ ticket 11 额外 pin（以目标库里已有 override 为准，可能 >1）；
 群注册表种子数符合 spec §5.1；目标库 `~/.hoshino/nb2-identity.sqlite3` **未被创建/修改**。
+同时确认 `HOSHINO_IDMAP_DB` 指向 `~/.hoshino/nb2-identity.sqlite3`（第 5 步写进 `.env`）。
 
 > 若 ticket 11 已在 D-1 把 override/认领码写进 `~/.hoshino/nb2-identity.sqlite3`，
 > 目标库会已存在：这是预期，`--apply` 幂等合并；S3 已把它一并备份。
@@ -145,7 +150,7 @@ sqlite3 ~/.hoshino/nb2-identity.sqlite3 \
 **apply 验证**
 
 - `identities = 42 + 补采数`、`overrides = 1 + ticket 11 额外 pin 数`、`group_registry = 预期群数`。
-- 再跑一次 `--dry-run`：应显示“新增 0 / 已存在 42”，确认幂等。
+- 再跑一次 `--dry-run`：应显示“新增 0 / 已存在 42 + 补采数”，确认幂等。
 - 抽查任一 openid 能反查回 vuin。
 
 ```bash
@@ -163,11 +168,15 @@ apply 后计数 ≠ 42 + 补采数 → **回滚触发条件 1**，立即执行 �
 ## 5. 换生产应用、启动 nb2（约 10 分钟）
 
 ```bash
-cp ~/nb2-cutover.env .env          # 或手工编辑：生产应用 1906062656 + HOSHINO_SELF_ID
-.venv-nb2/bin/python scripts/nb2/cutover.py --check    # 必须 0 FAIL（P02 应 PASS）
+cp ~/nb2-cutover.env .env          # 或手工编辑：生产应用 1906062656 + HOSHINO_SELF_ID + HOSHINO_IDMAP_DB
+.venv-nb2/bin/python scripts/nb2/cutover.py --check    # 必须 0 FAIL（P02/P08/P12 应 PASS）
 nohup .venv-nb2/bin/python run.py >> log/nb2.log 2>&1 &
 tail -f log/nb2.log
 ```
+
+**启动前确认**：`.env` 的 `HOSHINO_IDMAP_DB` 指向第 4 步导入的身份库，且文件存在。
+`hoshino.init()` 会在启动时自检身份解析器；未设置或文件不存在会直接拒绝启动
+（避免第一条事件才炸）。`P12` 会检查该键是否写进 `.env`。
 
 **验证**：5 分钟内日志出现 WS 连接与首条事件；`pgrep -af "run.py"` 只有一个 nb2 进程；
 日志出现 `kanna ready: startup 6/6 步完成`（kanna 能加载，说明未跟踪软链/`convert2img`/`multicq_send`
@@ -281,7 +290,8 @@ cmp "$BK/idmap-identity.db" /home/coffee/Applications/Gensokyo/idmap-identity.db
 
 `cutover.py` 的预检项：`P01` 主 checkout/`P02` 分支与 tag/`P03` 工作区/
 `P04` `.venv-nb2`/`P05` 旧 venv/`P06` 未跟踪依赖/`P07` kanna 数据目录与 `temp/`/
-`P08` 生产应用凭证/`P09` NO_PROXY 清洗/`P10` idmap 源/`P11` 身份库目标可写。
+`P08` 生产应用凭证/`P09` NO_PROXY 清洗/`P10` idmap 源/`P11` 身份库目标可写/
+`P12` `.env` 的 `HOSHINO_IDMAP_DB`。
 身份/配置/认领码侧的预检与验收在 `docs/nb2-identity-cutover.md`。
 
 **与票面的差异（有意为之）**
@@ -291,4 +301,4 @@ cmp "$BK/idmap-identity.db" /home/coffee/Applications/Gensokyo/idmap-identity.db
 - `--rehearse` 覆盖“备份 → 导入 → 回滚”；**不停进程、不连 QQ、不冒烟**，启动与
   冒烟必须在真实窗口由人做（见 §5–§6）。
 - 演练使用 `tests/fixtures/idmap-synthetic.bolt`（9 条），因此计数是 9/2/1，
-  不是生产的 42/4/1；生产窗口以 §4 的 42 为准。
+  不是生产的 42/4/1；生产窗口以 §4 的 42 + 补采数为准。

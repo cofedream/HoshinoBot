@@ -63,6 +63,7 @@ def make_checkout(tmp_path, *, app_id='1906062656', self_id='4011264549',
         'DRIVER=~httpx+~websockets\n'
         f"QQ_BOTS='[{{\"id\":\"{app_id}\",\"secret\":\"{secret}\"}}]'\n"
         f'HOSHINO_SELF_ID={self_id}\n'
+        'HOSHINO_IDMAP_DB=~/.hoshino/nb2-identity.sqlite3\n'
         f'QQ_IS_SANDBOX={sandbox}\n',
         encoding='utf-8',
     )
@@ -111,7 +112,7 @@ def test_check_reports_missing_prerequisites(tmp_path):
     output = result.stdout + result.stderr
     assert result.returncode == 1, output
     assert '预检失败' in output
-    for check_id in ('P01', 'P02', 'P04', 'P05', 'P06', 'P07', 'P08', 'P09'):
+    for check_id in ('P01', 'P02', 'P04', 'P05', 'P06', 'P07', 'P08', 'P09', 'P12'):
         assert f'[FAIL] {check_id}' in output, output
     assert '处置：' in output
 
@@ -243,3 +244,21 @@ def test_check_fails_when_deployed_run_py_lacks_no_proxy_cleanup(tmp_path):
     assert result.returncode == 1, output
     assert '[FAIL] P09' in output
     assert 'sanitize_no_proxy' in output or 'NO_PROXY' in output
+
+
+def test_check_fails_when_idmap_db_env_missing(tmp_path):
+    """review 修复：hoshino.init 启动自检依赖 .env 的 HOSHINO_IDMAP_DB。"""
+    root = make_checkout(tmp_path)
+    env_path = root / '.env'
+    kept = [line for line in env_path.read_text(encoding='utf-8').splitlines()
+            if not line.startswith('HOSHINO_IDMAP_DB=')]
+    env_path.write_text('\n'.join(kept) + '\n', encoding='utf-8')
+
+    args, env = check_args(root, tmp_path)
+    result = run_cutover(*args, env=env)
+    output = result.stdout + result.stderr
+
+    assert result.returncode == 1, output
+    assert '[FAIL] P12' in output
+    assert 'HOSHINO_IDMAP_DB' in output
+    assert '处置：' in output

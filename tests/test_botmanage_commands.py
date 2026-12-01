@@ -243,6 +243,8 @@ async def main():
 
     bot.set_group_leave = spy
 
+    # 退群提示是主动消息：打开 env 闸门，验证提示真的发到群里。
+    os.environ['HOSHINO_PROACTIVE_MSG'] = 'true'
     api.calls.clear()
     assert await dispatcher.dispatch(
         bot, make_event('/quit 800001', private=True)) is True
@@ -255,7 +257,18 @@ async def main():
     assert '失败1个群' in joined, joined
     assert all(name != 'set_group_leave' for name, _ in api.calls), api.calls
 
-    os.environ['HOSHINO_PROACTIVE_MSG'] = 'true'
+    texts = [text for _, text in group_sends()]
+    assert any('管理员' in text and '移出' in text for text in texts), texts
+
+    # 提示发出去了，但退群本身仍然失败（不伪造成功）。
+    from hoshino.compat.exception import CQHttpError
+    failed = None
+    try:
+        await bot.set_group_leave(group_id=GROUP_VUIN)
+    except CQHttpError as exc:
+        failed = str(exc)
+    assert failed is not None, failed
+
     api.calls.clear()
     notice = CQEvent({
         'post_type': 'notice',

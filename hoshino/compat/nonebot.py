@@ -92,8 +92,8 @@ def uninstall_nonebot_shims() -> None:
     for name in ('CommandSession', 'NLPSession', 'NoticeSession',
                  'RequestSession', 'CQHttpError', 'on_command', 'on_notice',
                  'on_request', 'on_startup', 'message_preprocessor',
-                 'scheduler', 'permission', 'argparse', 'get_self_ids',
-                 'Message', 'MessageSegment'):
+                 'scheduler', 'permission', 'argparse', 'get_bot',
+                 'get_self_ids', 'Message', 'MessageSegment'):
         try:
             delattr(nonebot, name)
         except AttributeError:

@@ -88,10 +88,11 @@ def make_event(*, group_id=GROUP_VUIN, user_id=USER_VUIN,
 class FakeApi:
     """记录每次 ``_call_api``；``get_group_bot_state`` 返回可配置的 bot 角色。"""
 
-    def __init__(self, role='member', state_error=None):
+    def __init__(self, role='member', state_error=None, allow_proactive=True):
         self.calls = []
         self.role = role
         self.state_error = state_error
+        self.allow_proactive = allow_proactive
 
     async def __call__(self, api, **params):
         self.calls.append((api, params))
@@ -101,7 +102,7 @@ class FakeApi:
             return SimpleNamespace(
                 member_openid='BOTOPENID',
                 member_role=self.role,
-                allow_proactive_msg=True,
+                allow_proactive_msg=self.allow_proactive,
             )
         if api == 'get_group_info':
             return SimpleNamespace(
@@ -338,17 +339,88 @@ async def test_proactive_rate_limit_drops_excess(store, ledger, monkeypatch, cap
 
 
 @async_test
-async def test_proactive_send_skips_group_role_lookup(store, ledger, monkeypatch):
+async def test_proactive_send_checks_group_allow_switch(store, ledger, monkeypatch):
     monkeypatch.setenv('HOSHINO_PROACTIVE_MSG', '1')
-    api = FakeApi(role='member')
+    api = FakeApi(role='member', allow_proactive=True)
     proxy = BotProxy(store=store, ledger=ledger)
     proxy._call_api = api
 
     await proxy.send_group_msg(group_id=GROUP_VUIN, message='广播')
 
-    assert api.calls_to('get_group_bot_state') == []
+    # 主动消息必须逐群确认 allow_proactive_msg（不再只看 env）。
+    assert len(api.calls_to('get_group_bot_state')) == 1
     assert len(api.sends()) == 1
     assert api.sends()[0].get('msg_id') is None
+
+
+@async_test
+async def test_proactive_group_switch_false_drops(store, ledger, monkeypatch, caplog):
+    monkeypatch.setenv('HOSHINO_PROACTIVE_MSG', '1')
+    api = FakeApi(allow_proactive=False)
+    proxy = BotProxy(store=store, ledger=ledger)
+    proxy._call_api = api
+    caplog.set_level(logging.WARNING, logger='hoshino.compat.bot')
+
+    await proxy.send_group_msg(group_id=GROUP_VUIN, message='广播')
+
+    assert api.sends() == []
+    assert any('allow_proactive_msg' in rec.message for rec in caplog.records)
+
+
+@async_test
+async def test_proactive_state_api_failure_falls_back_to_env(
+        store, ledger, monkeypatch, caplog):
+    monkeypatch.setenv('HOSHINO_PROACTIVE_MSG', '1')
+    api = FakeApi(state_error=RuntimeError('get_group_bot_state unavailable'))
+    proxy = BotProxy(store=store, ledger=ledger)
+    proxy._call_api = api
+    caplog.set_level(logging.WARNING, logger='hoshino.compat.bot')
+
+    await proxy.send_group_msg(group_id=GROUP_VUIN, message='广播')
+
+    # API 失败不能静默全丢：WARN + 按 env 放行。
+    assert len(api.sends()) == 1
+    assert any('回退' in rec.message and 'allow_proactive_msg' in rec.message
+               for rec in caplog.records)
+
+
+@async_test
+async def test_proactive_group_switch_cache_avoids_repeated_api(
+        store, ledger, monkeypatch):
+    monkeypatch.setenv('HOSHINO_PROACTIVE_MSG', '1')
+    api = FakeApi(allow_proactive=True)
+    proxy = BotProxy(store=store, ledger=ledger)
+    proxy._call_api = api
+
+    await proxy.send_group_msg(group_id=GROUP_VUIN, message='广播 1')
+    await proxy.send_group_msg(group_id=GROUP_VUIN, message='广播 2')
+
+    assert len(api.sends()) == 2
+    assert len(api.calls_to('get_group_bot_state')) == 1
+
+
+@async_test
+async def test_proactive_group_switch_cache_expires_after_ten_minutes():
+    from hoshino.compat.bot import ProactiveGate
+
+    now = [0.0]
+    calls = []
+
+    async def lookup(group_openid):
+        calls.append(group_openid)
+        return SimpleNamespace(allow_proactive_msg=True)
+
+    gate = ProactiveGate(enabled=True, clock=lambda: now[0],
+                         state_lookup=lookup)
+
+    assert (await gate.check(group_openid=GROUP_OPENID))[0] is True
+    now[0] = 599.0
+    assert (await gate.check(group_openid=GROUP_OPENID))[0] is True
+    assert len(calls) == 1
+
+    now[0] = 601.0
+    assert (await gate.check(group_openid=GROUP_OPENID))[0] is True
+    assert len(calls) == 2
 
 
 @async_test
@@ -646,6 +718,61 @@ async def test_get_group_member_info_returns_nb1_shape(proxy, api):
     assert member['role'] == 'admin'
     assert api.calls_to('get_group_member')[0] == {
         'group_openid': GROUP_OPENID, 'member_openid': USER_OPENID}
+
+
+@async_test
+async def test_get_group_member_info_is_cached(store, ledger, api):
+    proxy = BotProxy(store=store, ledger=ledger)
+    proxy._call_api = api
+
+    first = await proxy.get_group_member_info(
+        group_id=GROUP_VUIN, user_id=USER_VUIN)
+    second = await proxy.get_group_member_info(
+        group_id=GROUP_VUIN, user_id=USER_VUIN)
+
+    assert second == first
+    assert len(api.calls_to('get_group_member')) == 1
+
+
+@async_test
+async def test_get_group_member_info_cache_expires_after_ten_minutes(
+        store, ledger, api):
+    now = [0.0]
+    proxy = BotProxy(store=store, ledger=ledger, clock=lambda: now[0])
+    proxy._call_api = api
+
+    await proxy.get_group_member_info(group_id=GROUP_VUIN, user_id=USER_VUIN)
+    now[0] = 599.0
+    await proxy.get_group_member_info(group_id=GROUP_VUIN, user_id=USER_VUIN)
+    assert len(api.calls_to('get_group_member')) == 1
+
+    now[0] = 601.0
+    await proxy.get_group_member_info(group_id=GROUP_VUIN, user_id=USER_VUIN)
+    assert len(api.calls_to('get_group_member')) == 2
+
+
+@async_test
+async def test_get_group_member_info_is_rate_limited(store, ledger, api):
+    now = [0.0]
+    waits = []
+
+    async def fake_sleep(seconds):
+        waits.append(seconds)
+        now[0] += seconds
+
+    proxy = BotProxy(store=store, ledger=ledger, member_qpm=2,
+                     clock=lambda: now[0])
+    proxy._sleep = fake_sleep
+    proxy._call_api = api
+
+    await proxy.get_group_member_info(group_id=GROUP_VUIN, user_id=USER_VUIN)
+    await proxy.get_group_member_info(group_id=GROUP_VUIN, user_id=OTHER_VUIN)
+    await proxy.get_group_member_info(
+        group_id=GROUP_VUIN, user_id='aaaabbbbccccddddeeeeffff00001111')
+
+    # 第 3 个不同成员触发 2 qpm 限速：等满 60 秒窗口，而不是直接丢弃/报错。
+    assert waits == [60.0]
+    assert len(api.calls_to('get_group_member')) == 3
 
 
 @async_test
