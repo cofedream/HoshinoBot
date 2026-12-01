@@ -29,6 +29,15 @@ pygtrie==2.5.0
 apscheduler==3.11.3
 pytz==2026.6
 
+# 插件运行时依赖（ticket 14：priconne）
+# - Pillow：chara/arena/gacha 的头像与合成图；numpy：query.miner 的钻石表
+# - fuzzywuzzy：角色别称模糊匹配；beautifulsoup4：news.spider 解析官网 HTML
+# 说明：matplotlib 暂未安装（priconne 无绘图调用；util 对其是可选导入）。
+pillow==12.3.0
+numpy==2.2.6
+fuzzywuzzy==0.18.0
+beautifulsoup4==4.15.0
+
 # 插件运行时依赖（ticket 15：pcr-query）
 # - requests：查公会/公会总表走 B 站工具箱接口，插件入口顶层就 import；
 # - msgpack / pycryptodome / python-dateutil：详细查询的游戏登录栈
