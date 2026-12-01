@@ -8,14 +8,10 @@ adapter 缝 ``_call_api`` 换成记录器；每个用例独立子进程 + 临时
 图片资源在临时 ``RES_DIR`` 里用 Pillow 现场生成，避免依赖仓库里被 gitignore
 的 ``res/``；``chara.download_chara_icon`` 被替换成 no-op，杜绝任何头像下载。
 
-已知缺口（本票不修，已在报告里单列）：``hoshino.modules.priconne.arena`` 在
-import 阶段使用 ``@upload.args_parser``，而 nb1 的 ``on_command`` 会把
-``args_parser`` 挂到 handler 上；ticket 09 的兼容层没有该属性，同时
-``CommandSession.get`` 的多轮会话也未实现。``test_priconne_arena_package_loads``
-用 xfail 标记该缺口。
+``priconne.arena`` 的 ``@upload.args_parser`` 与多轮 ``session.get`` 由
+ticket 19 的兼容层补齐：本文件覆盖 arena 包加载成功、``上传作业`` 的
+prompt → 继续 → 取消三条路径（``test_arena_upload_multi_round``）。
 """
-
-import pytest
 
 # ---------------------------------------------------------------------------
 # 子进程沙箱公共部分
@@ -263,13 +259,8 @@ REQUIRED = [
 ]
 missing = [name for name in REQUIRED if name not in sys.modules]
 assert not missing, missing
-assert FAILED in ([], ['hoshino.modules.priconne.arena']), FAILED
-if FAILED:
-    error = load.failed[0].error
-    assert 'args_parser' in error, error
-    print('ARENA_GAP', error)
-else:
-    print('ARENA_OK')
+assert FAILED == [], FAILED
+print('ARENA_OK')
 print('LOAD_OK')
 '''
 
@@ -278,11 +269,9 @@ def test_priconne_plugins_load_and_register_services(run_python, tmp_path):
     result = run_python(SANDBOX + LOAD_CHECK, env={'HOME': str(tmp_path)})
     assert result.returncode == 0, result.stderr
     assert 'LOAD_OK' in result.stdout
+    assert 'ARENA_OK' in result.stdout
     assert 'LOADED' in result.stdout
     assert 'FILE_PROTOCOL_OK' in result.stdout
-    if 'ARENA_GAP' in result.stdout:
-        # 插件加载失败必须可见（plugin_loader 记 ERROR + traceback）。
-        assert '插件加载失败' in result.stdout
 
 
 GACHA_COMMANDS = r'''
@@ -552,16 +541,77 @@ from hoshino import plugin_loader
 load = plugin_loader.load_modules({'priconne'})
 failed = [f.name for f in load.failed]
 assert not failed, [(f.name, f.error) for f in load.failed]
+
+import sys
+assert 'hoshino.modules.priconne.arena' in sys.modules
+from hoshino.modules.priconne.arena import upload
+assert callable(upload.args_parser), upload.args_parser
+assert callable(upload.args_parser_func), upload.args_parser_func
+
+from hoshino import service
+commands = {cmd.name: cmd for cmd in service.get_commands()}
+assert 'arena-upload' in commands, sorted(commands)
+assert commands['arena-upload'].func is upload
 print('ALL_MODULES_OK')
 '''
 
 
-@pytest.mark.xfail(
-    reason='ticket 09 缺口：on_command 没有把 args_parser 挂到 handler，'
-           'CommandSession.get 多轮会话也未实现；priconne.arena import 失败',
-    strict=False,
-)
 def test_priconne_arena_package_loads(run_python, tmp_path):
     result = run_python(SANDBOX + ARENA_LOAD, env={'HOME': str(tmp_path)})
     assert result.returncode == 0, result.stderr
     assert 'ALL_MODULES_OK' in result.stdout
+
+
+ARENA_UPLOAD = r'''
+async def main():
+    from hoshino.modules.priconne import chara
+
+    # 队伍文本用角色本名拼 5 个（头像缺失时兼容层回退到 UNKNOWN 占位图）。
+    name = chara.fromid(1060).name
+    team = (name * 5) + '33333' + '11111'
+
+    # 1) 没有参数：args_parser 发开场白，handler 的 get('atk_team') 发提示。
+    handled, sent = await run('/上传作业')
+    assert handled is True, handled
+    assert len(sent) == 2, [segments(item) for item in sent]
+    assert '我将帮您上传作业' in text_of(sent[0]), segments(sent[0])
+    assert '请输入进攻队' in text_of(sent[1]), segments(sent[1])
+
+    # 2) 提供进攻队：解析器写入 state，继续要防守队。
+    handled, sent = await run(team)
+    assert handled is True, handled
+    assert len(sent) == 1, [segments(item) for item in sent]
+    assert '请输入防守队' in text_of(sent[0]), segments(sent[0])
+
+    # 3) 提供防守队：合成作业图 + 确认提示。
+    handled, sent = await run(team)
+    assert handled is True, handled
+    assert len(sent) == 1, [segments(item) for item in sent]
+    assert image_count(sent[0]) >= 1, segments(sent[0])
+    kinds = [kind for kind, _ in segments(sent[0])]
+    assert 'mention_user' in kinds, segments(sent[0])
+    confirm_text = text_of(sent[0])
+    assert '确认上传' in confirm_text, confirm_text
+    assert '取消' in confirm_text, confirm_text
+
+    # 4) 取消：finish 发最后一条并结束会话。
+    handled, sent = await run('取消')
+    assert handled is True, handled
+    assert len(sent) == 1, [segments(item) for item in sent]
+    assert '已取消上传' in text_of(sent[0]), segments(sent[0])
+
+    # 5) 会话已结束：队伍文本不再被当作续跑。
+    handled, sent = await run(team)
+    assert handled is False, handled
+    assert sent == [], sent
+    print('ARENA_UPLOAD_OK')
+
+
+asyncio.run(main())
+'''
+
+
+def test_arena_upload_multi_round(run_python, tmp_path):
+    result = run_python(SANDBOX + ARENA_UPLOAD, env={'HOME': str(tmp_path)})
+    assert result.returncode == 0, result.stderr
+    assert 'ARENA_UPLOAD_OK' in result.stdout

@@ -12,7 +12,9 @@ matcher 是“多个响应器按优先级依次尝试”。这里用**一个** p
 4. ``Service.on_message`` 的服务级 handler；
 5. nb1 同形触发器链（prefix / suffix / rex / keyword）；
 6. 命令表（``on_command`` / ``Service.on_command`` / ``sucmd``），handler 以
-   ``CommandSession`` 调用；
+   ``CommandSession`` 调用；多轮会话（ticket 19）先续跑**会话池**里挂起的
+   会话（缺参数时 ``session.get`` 抛 ``PausedException``），再匹配新命令；
+   命中命令时按 nb1 ``Command.run`` 的顺序先跑 ``args_parser`` 再跑 handler；
 7. 捕获 ``FinishedException`` / ``CanceledException``，保证一个 handler 完成后
    不会继续触发下一个。
 
@@ -23,7 +25,7 @@ notice / request 各用一个同优先级的 matcher；它们不做去重（tick
 from __future__ import annotations
 
 import inspect
-from typing import Iterable, Optional
+from typing import Dict, Iterable, Optional
 
 from nonebot.adapters import Bot, Event
 from nonebot.matcher import Matcher
@@ -32,10 +34,11 @@ import hoshino
 from hoshino import log, trigger
 from hoshino.compat.event import CQEvent, EventDeduper, from_adapter_event
 from hoshino.compat.exception import (CanceledException, FinishedException,
-                                      SwitchException)
+                                      PausedException, SwitchException)
+from hoshino.compat.message import Message
 from hoshino.compat.permission import has_permission
 from hoshino.compat.session import (CommandSession, NoticeSession,
-                                    RequestSession)
+                                    RequestSession, context_id)
 from hoshino.service import (get_commands, get_message_handlers,
                              get_notice_handlers, get_preprocessors,
                              get_request_handlers)
@@ -53,14 +56,21 @@ logger = log.new_logger('hoshino.msghandler')
 
 
 class MessageDispatcher:
-    """一条消息的完整分发链；可注入独立 deduper / bot 便于测试。"""
+    """一条消息的完整分发链；可注入独立 deduper / bot 便于测试。
+
+    ``sessions`` 是**多轮命令会话池**（ticket 19）：``session.get`` 缺参数时
+    抛 ``PausedException``，分发器把会话留在池里；同一个上下文（群+用户）
+    的下一条消息先交给它续跑，命中新命令时才换成新会话。
+    """
 
     def __init__(self, *, bot=None, deduper: Optional[EventDeduper] = None):
         self.bot = bot
         self.deduper = deduper or EventDeduper()
+        self.sessions: Dict[str, CommandSession] = {}
 
     def reset(self) -> None:
         self.deduper = EventDeduper()
+        self.sessions.clear()
 
     def _is_duplicate(self, event: CQEvent) -> bool:
         key = event.get('raw_message_id') or event.get('message_id')
@@ -129,8 +139,8 @@ class MessageDispatcher:
             if handled:
                 return True
 
-        # 4) 命令表。
-        return await _run_command(bot, event)
+        # 4) 命令表（先续跑挂起的多轮会话）。
+        return await _run_command(bot, event, self.sessions)
 
 
 def _call_preprocessor(preprocessor, bot, event):
@@ -227,11 +237,45 @@ def match_command(event: CQEvent):
     return None
 
 
-async def _run_command(bot, event: CQEvent) -> bool:
+async def _run_command(bot, event: CQEvent,
+                       sessions: Dict[str, CommandSession]) -> bool:
+    """匹配命令 / 续跑多轮会话；返回是否已处理这条消息。
+
+    与 nb1 ``handle_command`` 一致：
+
+    - 已有挂起的会话时（特权命令除外），新消息**不看命令名**，直接交给
+      会话续跑（``current_arg`` 是整条消息）；
+    - 没有会话才匹配命令；命令命中后由 :func:`_run_session` 跑
+      ``args_parser`` → handler；
+    - ``session.switch`` 抛出的 ``SwitchException`` 带着新消息回到这里重新
+      匹配（等价于 nb1 ``handle_command`` 的 ``while True`` 循环）。
+    """
     matched = match_command(event)
-    if matched is None:
+    command, current_arg = matched if matched is not None else (None, '')
+    key = context_id(event)
+
+    # 1) 已有挂起的多轮会话：除特权命令外，新消息先交给它（nb1 check_perm=False）。
+    session = None
+    if command is None or not command.privileged:
+        session = sessions.get(key)
+        if session is not None and not session.is_valid:
+            logger.info(
+                f'command session {session.cmd_name} of {key} expired, dropped')
+            sessions.pop(key, None)
+            session = None
+    if session is not None:
+        if session.running:
+            logger.warning(
+                f'command session {session.cmd_name} of {key} is running, '
+                f'message {event.get("message_id")} ignored')
+            return True
+        # nb1：续跑时用户一定在跟 bot 说话，且整条消息都算参数。
+        event['to_me'] = True
+        session.refresh(event, current_arg=str(event.get('message', '')))
+        return await _run_session(bot, event, session, sessions)
+
+    if command is None:
         return False
-    command, current_arg = matched
 
     if command.only_to_me and not event.get('to_me'):
         return True
@@ -244,20 +288,71 @@ async def _run_command(bot, event: CQEvent) -> bool:
 
     session = CommandSession(bot, event, command.name,
                              current_arg=current_arg)
+    session.command = command
+    # nb1：特权命令 disable_interaction=True，不写也不清会话池。
+    return await _run_session(bot, event, session, sessions,
+                              track=not command.privileged)
+
+
+async def _run_session(bot, event: CQEvent, session: CommandSession,
+                       sessions: Dict[str, CommandSession],
+                       *, track: bool = True) -> bool:
+    """跑一轮会话：args_parser → handler，并维护会话池。
+
+    ``track=False`` 对应 nb1 的 ``disable_interaction``：特权命令不占用会话
+    池，也不影响别的上下文里挂起的会话；它在需要多轮时直接算失败。
+    """
+    key = context_id(event)
+    command = session.command
+    keep = False
+    switched_event = None
+    session.running = True
     try:
+        await session.run_args_parser(
+            getattr(command.func, 'args_parser_func', None))
         await command.func(session)
-    except (FinishedException, CanceledException):
+    except PausedException:
+        if not track:
+            return False
+        keep = True
+        logger.info(
+            f'command {session.cmd_name} paused for {key}, '
+            f'waiting for the next message')
+    except FinishedException as exc:
+        return bool(getattr(exc, 'result', True))
+    except CanceledException:
         pass
-    except SwitchException:
-        pass
+    except SwitchException as exc:
+        new_message = getattr(exc, 'new_message', None)
+        if new_message is not None:
+            switched_event = _replace_message(event, new_message)
     except Exception as exc:
         logger.error(
-            f'{type(exc)} occured when command {command.name} handling '
+            f'{type(exc)} occured when command {session.cmd_name} handling '
             f'message {event.get("message_id")}.')
         logger.exception(exc)
     finally:
+        session.running = False
+        if track:
+            if keep:
+                sessions[key] = session
+            else:
+                sessions.pop(key, None)
         await session.drain()
+
+    if switched_event is not None:
+        return await _run_command(bot, switched_event, sessions)
     return True
+
+
+def _replace_message(event: CQEvent, message) -> CQEvent:
+    """``session.switch``：复制事件并换掉消息（nb1 改 ``event['message']``）。"""
+    switched = CQEvent(dict(event))
+    message = message if isinstance(message, Message) else Message(message)
+    switched['message'] = message
+    switched['raw_message'] = str(message)
+    switched['to_me'] = True
+    return switched
 
 
 # --------------------------------------------------------------- notice/request
