@@ -402,10 +402,12 @@ def test_event_surfaces_default_resolver_failure(tmp_path, monkeypatch,
 
 def test_event_uses_default_identity_store_resolver(tmp_path, monkeypatch,
                                                     deduper, message_ids):
-    from hoshino.identity import derive_vuin
+    from hoshino.identity import IdentityStore, derive_vuin
 
-    monkeypatch.setenv('HOSHINO_IDMAP_DB',
-                       str(tmp_path / 'identity.sqlite3'))
+    db_path = tmp_path / 'identity.sqlite3'
+    # 模拟已导入的 idmap：解析器要求库已存在，不会自动建空库。
+    IdentityStore(db_path).close()
+    monkeypatch.setenv('HOSHINO_IDMAP_DB', str(db_path))
     event = make_group_event(content='查卡')
 
     ev = from_adapter_event(event, deduper=deduper, message_ids=message_ids,

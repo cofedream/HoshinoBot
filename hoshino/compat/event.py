@@ -14,8 +14,9 @@
   false）；没有 mentions（AT / C2C 事件）才回退 adapter 的声明值。
 
 身份一律经 :mod:`hoshino.compat.identity` 的解析器换成 **vuin**；解析器默认由
-ticket 10 的 ``IdentityStore`` 构造（SQLite 路径取 ``HOSHINO_IDMAP_DB``），
-打不开库就抛 ``RuntimeError``，不会用假 ID 静默降级。
+ticket 10 的 ``IdentityStore`` 构造，SQLite 路径**必须**由 ``HOSHINO_IDMAP_DB``
+显式指向已导入的 idmap（未设置或库不存在都抛 ``RuntimeError``，不会自动建空库，
+也不会用假 ID 静默降级）。
 """
 
 from __future__ import annotations

@@ -27,6 +27,8 @@ def test_default_resolver_uses_identity_store_from_env(tmp_path, monkeypatch):
     from hoshino.identity import IdentityStore, derive_vuin
 
     db_path = tmp_path / 'idmap.sqlite3'
+    # 模拟已导入的 idmap：库和表必须已存在，解析器不会帮忙建库。
+    IdentityStore(db_path).close()
     monkeypatch.setenv('HOSHINO_IDMAP_DB', str(db_path))
 
     resolver = identity.get_identity_resolver()
@@ -41,6 +43,23 @@ def test_default_resolver_uses_identity_store_from_env(tmp_path, monkeypatch):
     store = IdentityStore(db_path)
     assert store.is_known_group(GROUP_OPENID)
     assert store.is_group(group_vuin)
+
+
+def test_default_resolver_requires_explicit_idmap_env(monkeypatch):
+    monkeypatch.delenv('HOSHINO_IDMAP_DB', raising=False)
+
+    with pytest.raises(RuntimeError, match='HOSHINO_IDMAP_DB'):
+        identity.get_identity_resolver()
+
+
+def test_default_resolver_refuses_to_create_missing_db(tmp_path, monkeypatch):
+    db_path = tmp_path / 'not-imported.sqlite3'
+    monkeypatch.setenv('HOSHINO_IDMAP_DB', str(db_path))
+
+    with pytest.raises(RuntimeError, match='不存在'):
+        identity.get_identity_resolver()
+
+    assert not db_path.exists(), '解析器不得自动创建空库'
 
 
 def test_default_resolver_wraps_unusable_store_in_runtime_error(
