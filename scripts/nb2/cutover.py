@@ -40,6 +40,7 @@ FREEZE_TAG = 'pre-nb2-cutover'
 PRODUCTION_APP_ID = '1906062656'
 PRODUCTION_SELF_ID = 4011264549
 EXPECTED_ADAPTER_VERSION = '1.7.4'
+IDMAP_DB_ENV = 'HOSHINO_IDMAP_DB'
 
 PASS, WARN, FAIL = 'PASS', 'WARN', 'FAIL'
 
@@ -349,6 +350,37 @@ def check_identity_target(ctx: CheckContext) -> Check:
     return Check('P11', PASS, '身份库目标可写', f'{parent} 可写；{target.name} 尚不存在')
 
 
+def check_identity_env(ctx: CheckContext) -> Check:
+    """``HOSHINO_IDMAP_DB`` 必须写进 .env：``hoshino.init()`` 启动时自检。"""
+    path = Path(ctx.env_file)
+    if not path.is_file():
+        return Check('P12', FAIL, 'HOSHINO_IDMAP_DB 已设置', f'缺少 {path}',
+                     '按 docs/nb2-cutover.md 第 5 步准备 .env')
+    try:
+        env = _read_env_file(path)
+    except OSError as exc:
+        return Check('P12', FAIL, 'HOSHINO_IDMAP_DB 已设置',
+                     f'读取 {path} 失败：{exc}', '确认 .env 属主/权限（600）')
+    raw = env.get(IDMAP_DB_ENV, '').strip()
+    if not raw:
+        return Check('P12', FAIL, 'HOSHINO_IDMAP_DB 已设置',
+                     f'{path} 未设置 {IDMAP_DB_ENV}',
+                     f'在 .env 增加 {IDMAP_DB_ENV}=~/.hoshino/nb2-identity.sqlite3；'
+                     'hoshino.init() 启动自检未设置会直接拒绝启动')
+    target = Path(raw).expanduser()
+    expected = Path(ctx.identity_db).expanduser()
+    if target != expected:
+        return Check('P12', WARN, 'HOSHINO_IDMAP_DB 已设置',
+                     f'{IDMAP_DB_ENV} 指向 {target}，与预检 --identity-db={expected} 不同',
+                     '确认 .env 指向 S7 导入的那个身份库')
+    if not target.is_file():
+        return Check('P12', WARN, 'HOSHINO_IDMAP_DB 已设置',
+                     f'{IDMAP_DB_ENV} 已设置，但 {target} 尚不存在',
+                     'S6/S7 导入后生成；启动前必须存在，否则 init 拒绝启动')
+    return Check('P12', PASS, 'HOSHINO_IDMAP_DB 已设置',
+                 f'{IDMAP_DB_ENV} 指向身份库且文件存在（值不打印）')
+
+
 CHECKS = (
     check_layout,
     check_branch,
@@ -361,6 +393,7 @@ CHECKS = (
     check_no_proxy,
     check_idmap_source,
     check_identity_target,
+    check_identity_env,
 )
 
 
@@ -481,13 +514,15 @@ STEPS = (
         ('.venv-nb2/bin/python scripts/nb2/import_idmap.py '
          '--db "$BK/idmap-identity.db" '
          '--target ~/.hoshino/nb2-identity.sqlite3 --dry-run',),
-        ('打印“将导入 42 条、丢弃 4 条、override 1 条”（42 不含切流前补采数）',
+        ('打印“将导入 42 + 补采数 条、丢弃 4 条、override 1 条”'
+         '（补采数是切流前补进 idmap 快照的新增身份）',
          '群注册表种子数符合 §5.1（4 条 group_private 单独确认）',
-         '目标库 ~/.hoshino/nb2-identity.sqlite3 未被创建/修改'),
+         '目标库 ~/.hoshino/nb2-identity.sqlite3 未被创建/修改',
+         'HOSHINO_IDMAP_DB 指向 ~/.hoshino/nb2-identity.sqlite3（S9 写进 .env）'),
         '数量不符 → 停止并回滚旧栈；绝不带病 --apply',
     ),
     Step(
-        'S7', '导入', '导入器 apply + 校验 42/4/1', 'coffee',
+        'S7', '导入', '导入器 apply + 校验 42+补采数/4/1', 'coffee',
         ('.venv-nb2/bin/python scripts/nb2/import_idmap.py '
          '--db "$BK/idmap-identity.db" '
          '--target ~/.hoshino/nb2-identity.sqlite3 --apply',
@@ -495,7 +530,7 @@ STEPS = (
          '"select count(*) from identities; select count(*) from overrides; '
          'select count(*) from group_registry;"'),
         ('identities = 42 + 补采数；overrides = 1 + ticket 11 额外 pin 数；group_registry = 预期群数',
-         '重跑 --dry-run 显示“新增 0 / 已存在 42”，确认幂等',
+         '重跑 --dry-run 显示“新增 0 / 已存在 42 + 补采数”，确认幂等',
          '任意 openid 可反查到 vuin（日志或 sqlite 抽查）'),
         '校验 ≠ 42 + 补采数 → 回滚触发条件 1，立即执行 S14',
     ),
@@ -513,10 +548,11 @@ STEPS = (
         'S9', '切流', '换生产应用 .env', 'coffee',
         ('编辑 .env：QQ_BOTS 换生产应用 1906062656（生产 secret）',
          '设置 HOSHINO_SELF_ID=4011264549',
+         '设置 HOSHINO_IDMAP_DB=~/.hoshino/nb2-identity.sqlite3（S7 已导入）',
          '删除 QQ_IS_SANDBOX 或设为 false'),
         ('.venv-nb2/bin/python scripts/nb2/cutover.py --check',
-         'P08 PASS 且 0 FAIL'),
-        'P08 仍 FAIL → 不要启动；停在窗口内修，修不好走 S14',
+         'P08/P12 PASS 且 0 FAIL'),
+        'P08/P12 仍 FAIL → 不要启动；停在窗口内修，修不好走 S14',
     ),
     Step(
         'S10', '切流', '启动 nb2，5 分钟内确认 WS 与首条事件', 'coffee',
@@ -812,7 +848,7 @@ def rehearse(ctx: CheckContext, args) -> int:
             if groups != plan['groups']:
                 raise RehearseError(f'group_registry={groups} ≠ 计划 {plan["groups"]}')
             return (f'identities={identities}、overrides={overrides}、groups={groups}；'
-                    f'与 dry-run/apply 报告一致（生产窗口期望 42/1/群数）')
+                    f'与 dry-run/apply 报告一致（生产窗口期望 42+补采数/1/群数）')
 
         step('R3', '导入 apply 与校验', apply)
 
