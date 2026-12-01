@@ -14,11 +14,20 @@
 - ``GROUP`` / ``GROUP_MEMBER``：``message_type == 'group'``；
 - ``GROUP_ADMIN`` / ``GROUP_OWNER``：``sender.role`` 为 ``admin`` / ``administrator``
   / ``owner``；角色缺失时降级为普通群员（记 DEBUG），绝不因缺字段放行管理员权限。
+
+shim 只把本模块挂到 ``nonebot.permission`` **包属性**上，不再替换
+``sys.modules['nonebot.permission']``，真实 nb2 模块因此仍可被
+``from nonebot.permission import Permission`` 使用。为让经包属性访问的
+nb2 类型也不炸，这里再导出两个别名（``PermissionChecker`` 在 nb2 2.5 里
+是 ``nonebot.typing.T_PermissionChecker``）。
 """
 
 from __future__ import annotations
 
 from typing import Any, Optional
+
+from nonebot.permission import Permission as Permission
+from nonebot.typing import T_PermissionChecker as PermissionChecker
 
 from hoshino import log
 
@@ -46,6 +55,8 @@ __all__ = [
     'PRIVATE_FRIEND',
     'PRIVATE_GROUP',
     'PRIVATE_OTHER',
+    'Permission',
+    'PermissionChecker',
     'SUPERUSER',
     'check_permission',
     'has_permission',

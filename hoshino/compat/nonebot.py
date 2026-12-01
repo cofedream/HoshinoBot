@@ -14,7 +14,11 @@ nb2 的 ``nonebot`` 包没有这些名字/子模块。本模块在 ``hoshino.ini
 
 - 会话与命令：`CommandSession` / `NoticeSession` / `RequestSession` / `on_command`；
 - 全局 preprocessor / startup / scheduler；
-- `permission` 与 `argparse` 子模块（同时写 ``sys.modules``，保证
+- `permission` 包属性（**不替换** ``sys.modules['nonebot.permission']``：真实 nb2
+  模块保持可导入，adapter-qq 等 nb2 原生代码的
+  ``from nonebot.permission import Permission`` 不受影响；插件侧只改走
+  ``from nonebot import permission as perm`` 这个入口）；
+- `argparse` 子模块（nb2 没有该模块，同时写 ``sys.modules``，保证
   ``from nonebot.argparse import ...`` 可用）；
 - ``get_bot`` 返回 ticket 07/08 的 Bot 代理（插件看到的 nb1 形状）。
 
@@ -63,10 +67,11 @@ def install_nonebot_shims() -> None:
     nonebot.message_preprocessor = service.message_preprocessor
     nonebot.scheduler = service.scheduler
 
-    # 子模块：插件可能用 ``nonebot.permission`` 属性或 ``from ... import``。
+    # 子模块：插件只走 ``from nonebot import permission as perm``（包属性）；
+    # 真实 ``nonebot.permission`` 模块保留在 sys.modules 里，adapter-qq 等
+    # nb2 原生代码的 ``from nonebot.permission import Permission`` 仍可用。
     nonebot.permission = compat_permission
     nonebot.argparse = compat_argparse
-    sys.modules['nonebot.permission'] = compat_permission
     sys.modules['nonebot.argparse'] = compat_argparse
 
     # Bot / self_id 门面
@@ -81,7 +86,7 @@ def install_nonebot_shims() -> None:
 
 
 def uninstall_nonebot_shims() -> None:
-    """测试用：撤销包属性（``sys.modules`` 替换不自动恢复）。"""
+    """测试用：撤销包属性（``sys.modules['nonebot.argparse']`` 注入不自动回滚）。"""
     if not getattr(nonebot, _SHIM_FLAG, False):
         return
     for name in ('CommandSession', 'NLPSession', 'NoticeSession',
