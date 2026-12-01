@@ -142,6 +142,17 @@ def init(*, driver: str | None = None, **kwargs):
 
     _driver = driver_obj
     logger.info(f'nb2 initialized: driver={type(driver_obj).__name__}')
+
+    # ticket 13：官方平台缺失的 nb1 Bot API 走降级实现；随后按 MODULES_ON
+    # 扫描目录加载插件（botmanage 这类目录没有 __init__.py，必须逐个 py 导入）。
+    from .bot_api import install_bot_api_fallbacks
+
+    install_bot_api_fallbacks()
+
+    from . import plugin_loader
+
+    plugin_loader.load_modules()
+
     return driver_obj
 
 
