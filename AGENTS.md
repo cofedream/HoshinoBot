@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues live in GitHub Issues at `cofedream/HoshinoBot` (via `gh`). See `docs/agents/issue-tracker.md`.
+Issues live as markdown files under `.scratch/<feature-slug>/` in this repo. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
