@@ -16,25 +16,12 @@ from .compat.exception import CQHttpError
 from .compat.message import Message, MessageSegment
 from .compat.session import (CommandSession, NLPSession, NoticeSession,
                              RequestSession)
+from . import HoshinoBot
 
 __all__ = [
     'Any', 'Callable', 'Dict', 'Iterable', 'List', 'NamedTuple', 'Optional',
     'Set', 'Tuple', 'Union',
     'CQEvent', 'Message', 'MessageSegment',
     'CommandSession', 'NLPSession', 'NoticeSession', 'RequestSession',
-    'CQHttpError',
+    'CQHttpError', 'HoshinoBot',
 ]
-
-#: 尚未迁移的 nb1 名字 → 提供它的票据。
-_PENDING = {
-    'HoshinoBot': 'ticket 08',
-}
-
-
-def __getattr__(name: str):
-    pending = _PENDING.get(name)
-    if pending is not None:
-        raise AttributeError(
-            f'hoshino.typing.{name} 尚未迁移（由 {pending} 提供）'
-        )
-    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')

@@ -18,3 +18,13 @@ httpx==0.29.0
 websockets==16.1.1
 python-dotenv==1.2.4
 loguru==0.8.0
+
+# 插件运行时依赖（ticket 08/09）
+# - zhconv / pygtrie：nb1 同形触发器（prefix/suffix 的繁简转换、最长前缀 trie）
+# - apscheduler：Service.scheduled_job 直接使用（不依赖 nonebot-plugin-apscheduler 的
+#   插件生命周期，start 由 hoshino.init 的 driver startup 钩子负责）
+# - pytz：nb1 定时任务默认时区 Asia/Shanghai
+zhconv==1.4.3
+pygtrie==2.5.0
+apscheduler==3.11.3
+pytz==2026.6

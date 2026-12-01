@@ -14,6 +14,7 @@ from .identity import (IdentityResolver, get_identity_resolver,
                        set_identity_resolver)
 from .message import Message, MessageSegment, escape, unescape
 from .permission import check_permission, has_permission, permission_bits
+from .scheduler import HoshinoScheduler, scheduler
 from .session import (CommandSession, NLPSession, NoticeSession,
                       RequestSession, split_command)
 
@@ -24,6 +25,7 @@ __all__ = [
     'CanceledException', 'CQHttpError', 'FinishedException', 'SwitchException',
     'IdentityResolver', 'get_identity_resolver', 'set_identity_resolver',
     'Message', 'MessageSegment', 'escape', 'unescape',
+    'HoshinoScheduler', 'scheduler',
     'check_permission', 'has_permission', 'permission_bits',
     'CommandSession', 'NLPSession', 'NoticeSession', 'RequestSession',
     'split_command',

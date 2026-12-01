@@ -1,8 +1,13 @@
-"""HoshinoBot on NoneBot2 —— 启动骨架（ticket 04）。
+"""HoshinoBot on NoneBot2 —— 入口与 nb1 门面（ticket 04 / 07 / 08）。
 
-本票只负责把 nb2 跑起来：driver、adapter-qq、配置桥、日志、`self_id`。
-OneBot 兼容层（事件 / 消息 / Bot 代理 / Service）在 05–09 接入，因此这里
-不加载任何插件，也不模拟 nb1 的 `aiocqhttp` 事件对象。
+ticket 04 负责把 nb2 跑起来（driver、adapter-qq、配置桥、日志、``self_id``）；
+ticket 07 增加 Bot 代理；ticket 08 把 ``hoshino.get_bot()`` 接到 Bot 代理上，
+并导出插件使用的 ``Service`` / ``sucmd`` / ``message_preprocessor`` /
+``HoshinoBot`` / ``CanceledException``。
+
+``get_bot()`` 返回 :class:`HoshinoBot`（``BotProxy`` 的子类）。Bot 代理内部需要
+真实 adapter bot 时调用 ``get_adapter_bot()``；``HoshinoBot.call_api`` 覆盖了
+``_adapter_bot -> hoshino.get_bot -> proxy`` 的递归点，仍把 API 调用落到 adapter。
 """
 
 import os
@@ -12,12 +17,78 @@ import nonebot
 
 from . import log, config
 
-__all__ = ['init', 'get_bot', 'get_self_ids', 'logger']
+__all__ = [
+    'CanceledException',
+    'FinishedException',
+    'HoshinoBot',
+    'Service',
+    'get_adapter_bot',
+    'get_bot',
+    'get_self_ids',
+    'init',
+    'logger',
+    'message_preprocessor',
+    'scheduler',
+    'sucmd',
+]
 
 logger = log.new_logger('hoshino', config.DEBUG)
 
 _driver = None
 _bot = None
+_bot_proxy = None
+
+from .compat.bot import BotProxy
+
+
+class HoshinoBot(BotProxy):
+    """对插件暴露的 nb1 形状 bot；实际 API 调用落到 adapter-qq 的 bot。"""
+
+    async def call_api(self, api: str, **params):
+        adapter_bot = get_adapter_bot(params.pop('self_id', None))
+        return await adapter_bot.call_api(api, **params)
+
+
+def get_adapter_bot(self_id=None):
+    """返回 nb2 adapter 的真实 bot 实例（Bot 代理的 ``_adapter_bot`` 用到）。"""
+    if self_id is not None:
+        bot = nonebot.get_bots().get(str(self_id))
+        if bot is None:
+            raise ValueError(f'bot {self_id} is not connected')
+        return bot
+    if _bot is not None:
+        return _bot
+    bots = nonebot.get_bots()
+    if not bots:
+        raise ValueError('HoshinoBot has not been initialized (no bot connected)')
+    if config.SELF_ID is not None and str(config.SELF_ID) in bots:
+        return bots[str(config.SELF_ID)]
+    return next(iter(bots.values()))
+
+
+def get_bot(self_id=None):
+    """返回 nb1 形状的 :class:`HoshinoBot`。
+
+    未连接任何 bot 时抛 ``ValueError``（与 ticket 04 的行为一致），避免插件
+    在启动阶段拿到一个永远发不出消息的假 bot。
+    """
+    get_adapter_bot(self_id)  # 校验连接状态；失败时 ValueError
+    global _bot_proxy
+    if _bot_proxy is None:
+        _bot_proxy = HoshinoBot()
+    return _bot_proxy
+
+
+def get_self_ids() -> Iterable[str]:
+    """兼容层上报的 self_id：配置了 ``HOSHINO_SELF_ID`` 就用它，否则用 adapter 上报值。"""
+    if config.SELF_ID is not None:
+        return [str(config.SELF_ID)]
+    try:
+        bots = nonebot.get_bots()
+    except ValueError:
+        # nonebot 尚未 init（单测/运维脚本）；没连接就没有 self_id。
+        return []
+    return [str(bot.self_id) for bot in bots.values()]
 
 
 def init(*, driver: str | None = None, **kwargs):
@@ -49,6 +120,23 @@ def init(*, driver: str | None = None, **kwargs):
         _bot = bot
         logger.info(f'bot connected: self_id={bot.self_id}')
 
+    @driver_obj.on_startup
+    async def _hoshino_startup():
+        from . import service
+
+        await service.run_startups()
+        service.scheduler.start()
+
+    # nb1 插件在 import 阶段就写 ``from nonebot import CommandSession`` 等；
+    # 必须在加载插件前把兼容名装到 nb2 的 nonebot 包上。
+    from .compat.nonebot import install_nonebot_shims
+
+    install_nonebot_shims()
+
+    # 分发器 matcher 必须在 nonebot.init 之后、事件循环启动之前注册。
+    from . import msghandler
+    msghandler.register()
+
     # Hoshino User Data
     os.makedirs(os.path.expanduser('~/.hoshino'), exist_ok=True)
 
@@ -57,25 +145,6 @@ def init(*, driver: str | None = None, **kwargs):
     return driver_obj
 
 
-def get_bot(self_id=None):
-    """返回当前 nb2 bot 引用（05–09 会在这之上包 Bot 代理）。"""
-    if self_id is not None:
-        bot = nonebot.get_bots().get(str(self_id))
-        if bot is None:
-            raise ValueError(f'bot {self_id} is not connected')
-        return bot
-    if _bot is not None:
-        return _bot
-    bots = nonebot.get_bots()
-    if not bots:
-        raise ValueError('HoshinoBot has not been initialized (no bot connected)')
-    if config.SELF_ID is not None and str(config.SELF_ID) in bots:
-        return bots[str(config.SELF_ID)]
-    return next(iter(bots.values()))
-
-
-def get_self_ids() -> Iterable[str]:
-    """兼容层上报的 self_id：配置了 `HOSHINO_SELF_ID` 就用它，否则用 adapter 上报值。"""
-    if config.SELF_ID is not None:
-        return [str(config.SELF_ID)]
-    return [str(bot.self_id) for bot in nonebot.get_bots().values()]
+from .compat.exception import CanceledException, FinishedException
+from .compat.scheduler import scheduler
+from .service import Service, message_preprocessor, sucmd
