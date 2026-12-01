@@ -388,12 +388,31 @@ def reset_global_resolver():
     identity.set_identity_resolver(None)
 
 
-def test_event_requires_configured_identity_resolver(deduper, message_ids):
+def test_event_surfaces_default_resolver_failure(tmp_path, monkeypatch,
+                                                deduper, message_ids):
+    blocker = tmp_path / 'blocker'
+    blocker.write_text('not a directory', encoding='utf-8')
+    monkeypatch.setenv('HOSHINO_IDMAP_DB', str(blocker / 'idmap.sqlite3'))
     event = make_group_event(content='查卡')
 
-    with pytest.raises(RuntimeError, match='set_identity_resolver'):
+    with pytest.raises(RuntimeError, match='HOSHINO_IDMAP_DB'):
         from_adapter_event(event, deduper=deduper, message_ids=message_ids,
                            self_id=SELF_ID)
+
+
+def test_event_uses_default_identity_store_resolver(tmp_path, monkeypatch,
+                                                    deduper, message_ids):
+    from hoshino.identity import derive_vuin
+
+    monkeypatch.setenv('HOSHINO_IDMAP_DB',
+                       str(tmp_path / 'identity.sqlite3'))
+    event = make_group_event(content='查卡')
+
+    ev = from_adapter_event(event, deduper=deduper, message_ids=message_ids,
+                            self_id=SELF_ID)
+
+    assert ev['user_id'] == derive_vuin(USER_OPENID)
+    assert ev['group_id'] == derive_vuin(GROUP_OPENID)
 
 
 def test_global_injected_resolver_is_used_by_default(deduper, message_ids):

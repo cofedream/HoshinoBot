@@ -13,8 +13,9 @@
 - **to_me**：有 ``mentions`` 时按 ``is_you`` 重算（全量 @bot 时 adapter 给的是
   false）；没有 mentions（AT / C2C 事件）才回退 adapter 的声明值。
 
-身份一律经 :mod:`hoshino.compat.identity` 的注入解析器换成 **vuin**；默认没
-配置解析器就抛 ``RuntimeError``，不会用假 ID 静默降级。
+身份一律经 :mod:`hoshino.compat.identity` 的解析器换成 **vuin**；解析器默认由
+ticket 10 的 ``IdentityStore`` 构造（SQLite 路径取 ``HOSHINO_IDMAP_DB``），
+打不开库就抛 ``RuntimeError``，不会用假 ID 静默降级。
 """
 
 from __future__ import annotations

@@ -1,28 +1,37 @@
-"""openid → vuin 身份解析的注入点（ticket 06，接线在 10/11）。
+"""openid → vuin 身份解析的接线点（ticket 06；映射实现来自 ticket 10）。
 
-事件代理只依赖本模块声明的协议，**不实现映射表**。默认没有配置解析器时，
-任何解析请求都会抛 ``RuntimeError``：宁可启动即失败，也不允许用 hash 之类
-的假 ID 静默写进插件配置或数据库（那会污染 kanna 的 ``account.user_id``）。
+事件代理只依赖本模块的 :class:`IdentityResolver` 协议，不自己实现映射表。
+解析器按以下优先级取得：
 
-ticket 10 提供 idmap 实现后，接线只需要一行（在 ``run.py`` 初始化段、事件
-分发之前调用一次即可）::
+1. **显式注入**：``set_identity_resolver(resolver)``。测试用 fake resolver，
+   替代实现也走这里；
+2. **默认**：用 ticket 10 的 ``IdentityStore`` 包一个
+   :class:`IdentityStoreResolver`。SQLite 路径取环境变量
+   ``HOSHINO_IDMAP_DB``；未设置时沿用 ``IdentityStore`` 的默认
+   ``~/.hoshino/nb2-identity.sqlite3``（见 ``hoshino/identity/store.py``）。
 
-    from hoshino.compat.identity import set_identity_resolver
-    set_identity_resolver(idmap_resolver)   # ticket 10 提供的 IdentityResolver
+默认解析器打不开库时抛 ``RuntimeError``：宁可启动/首条事件即失败，也不允许
+用 hash 之类的假 ID 静默写进插件配置或数据库（那会污染 kanna 的
+``account.user_id``）。
 
-其中 ``idmap_resolver`` 只要实现下面两个方法；ticket 10 的
-``openid_to_vuin(openid, *, create=True)`` 可以直接包一层：
+ticket 11/18 的接线可以只有一行（不写也能用默认值）::
 
-- ``openid_to_vuin(openid, *, create=True) -> int``：用户 openid → vuin；
-- ``group_openid_to_vuin(group_openid, *, create=True) -> int``：群 openid →
-  vuin，并登记群注册表（新群必须落库，广播与定时任务依赖它）。
+    set_identity_resolver(IdentityStoreResolver(IdentityStore(os.environ['HOSHINO_IDMAP_DB'])))
 """
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+import os
+from typing import Any, Protocol, runtime_checkable
 
-__all__ = ['IdentityResolver', 'get_identity_resolver', 'set_identity_resolver']
+__all__ = [
+    'IdentityResolver',
+    'IdentityStoreResolver',
+    'get_identity_resolver',
+    'set_identity_resolver',
+]
+
+DB_PATH_ENV = 'HOSHINO_IDMAP_DB'
 
 
 @runtime_checkable
@@ -38,14 +47,40 @@ class IdentityResolver(Protocol):
         ...
 
 
+class IdentityStoreResolver:
+    """ticket 10 的 ``IdentityStore`` → :class:`IdentityResolver` 适配器。
+
+    只做协议转接，不改 ``hoshino/identity/`` 的内部实现：用户走
+    ``openid_to_vuin``，群走 ``register_group``（它同时标记 type 并写群注册表）。
+    """
+
+    def __init__(self, store: Any):
+        self.store = store
+
+    def openid_to_vuin(self, openid: str, *, create: bool = True) -> int:
+        vuin = self.store.openid_to_vuin(openid, create=create)
+        if vuin is None:
+            raise LookupError(f'openid {openid!r} 没有身份，且 create=False')
+        return int(vuin)
+
+    def group_openid_to_vuin(self, group_openid: str, *, create: bool = True) -> int:
+        vuin = self.store.register_group(group_openid, create=create)
+        if vuin is None:
+            raise LookupError(f'群 openid {group_openid!r} 没有身份，且 create=False')
+        return int(vuin)
+
+
 _resolver: IdentityResolver | None = None
+_default_resolver: IdentityResolver | None = None
+_default_key: str | None = None
 
 
 def set_identity_resolver(resolver: IdentityResolver | None) -> None:
     """注入（或用 ``None`` 清除）身份解析器。
 
     传入对象必须实现 :class:`IdentityResolver` 的两个方法；不完整就立刻
-    ``TypeError``，避免运行到第一条事件才发现接线错了。
+    ``TypeError``，避免运行到第一条事件才发现接线错了。清除后回落到默认的
+    :class:`IdentityStoreResolver`。
     """
     if resolver is not None:
         missing = [
@@ -61,12 +96,33 @@ def set_identity_resolver(resolver: IdentityResolver | None) -> None:
     _resolver = resolver
 
 
-def get_identity_resolver() -> IdentityResolver:
-    """返回已注入的解析器；未配置时抛 ``RuntimeError``。"""
-    if _resolver is None:
+def _load_default_resolver() -> IdentityResolver:
+    """构造并缓存默认的 IdentityStore 解析器；路径变化时重建。"""
+    global _default_resolver, _default_key
+
+    db_path = os.environ.get(DB_PATH_ENV, '')
+    if _default_resolver is not None and _default_key == db_path:
+        return _default_resolver
+
+    try:
+        from hoshino.identity import IdentityStore
+
+        store = IdentityStore(db_path) if db_path else IdentityStore()
+    except Exception as exc:  # sqlite 打不开 / ticket 10 缺失 / 路径非法
         raise RuntimeError(
-            '身份解析器未配置：openid 不能映射为 vuin。请在启动时调用 '
-            'hoshino.compat.identity.set_identity_resolver(...)'
-            '（ticket 10 提供 idmap 实现，ticket 11 完成接线）。'
-        )
-    return _resolver
+            '默认身份解析器不可用：无法打开 IdentityStore'
+            f'（{DB_PATH_ENV}={db_path or "<默认路径>"}）。'
+            '请设置 HOSHINO_IDMAP_DB 指向 idmap 数据库，或调用 '
+            'hoshino.compat.identity.set_identity_resolver(...) 注入解析器。'
+        ) from exc
+
+    _default_resolver = IdentityStoreResolver(store)
+    _default_key = db_path
+    return _default_resolver
+
+
+def get_identity_resolver() -> IdentityResolver:
+    """返回显式注入的解析器；没有注入时返回 IdentityStore 默认解析器。"""
+    if _resolver is not None:
+        return _resolver
+    return _load_default_resolver()
