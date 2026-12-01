@@ -1,3 +1,5 @@
+"""HoshinoBot nb2 入口：初始化 driver + adapter-qq，然后进入 nb2 事件循环。"""
+
 import os
 
 # httpx 只认 http:// / https:// / socks5:// / socks5h://，但不少代理软件会导出
@@ -10,11 +12,18 @@ for _key in ('ALL_PROXY', 'all_proxy'):
     if _value and _value.lower().startswith('socks://'):
         os.environ[_key] = 'socks5://' + _value[len('socks://'):]
 
-import hoshino
-import asyncio
+import nonebot
 
-bot = hoshino.init()
-app = bot.asgi
+import hoshino
+
+
+def main() -> None:
+    hoshino.init()
+    if os.environ.get('HOSHINO_INIT_ONLY'):
+        hoshino.logger.info('HOSHINO_INIT_ONLY=1: 初始化完成，跳过 nonebot.run()')
+        return
+    nonebot.run()
+
 
 if __name__ == '__main__':
-    bot.run(use_reloader=False, loop=asyncio.get_event_loop())
+    main()
