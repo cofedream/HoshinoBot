@@ -1,20 +1,30 @@
 """nb1 → nb2 兼容层（OneBot v11 形状）。
 
 ticket 05 落地消息模型；ticket 06 落地事件代理与身份注入点；ticket 07 落地
-Bot 代理与被动回复台账；触发器等（08/09）在各自票据中接入。
+Bot 代理与被动回复台账；ticket 09 落地 CommandSession / argparse / 权限；
+ticket 08 落地 Service 与触发器链。
 """
 
+from .argparse import ArgumentParser
 from .bot import BotProxy, PassiveReplyLedger, PassiveSlot, ProactiveGate
 from .event import CQEvent, EventDeduper, MessageIdMap, from_adapter_event
-from .exception import FinishedException
+from .exception import (CanceledException, CQHttpError, FinishedException,
+                        SwitchException)
 from .identity import (IdentityResolver, get_identity_resolver,
                        set_identity_resolver)
 from .message import Message, MessageSegment, escape, unescape
+from .permission import check_permission, has_permission, permission_bits
+from .session import (CommandSession, NLPSession, NoticeSession,
+                      RequestSession, split_command)
 
 __all__ = [
+    'ArgumentParser',
     'BotProxy', 'PassiveReplyLedger', 'PassiveSlot', 'ProactiveGate',
     'CQEvent', 'EventDeduper', 'MessageIdMap', 'from_adapter_event',
-    'FinishedException',
+    'CanceledException', 'CQHttpError', 'FinishedException', 'SwitchException',
     'IdentityResolver', 'get_identity_resolver', 'set_identity_resolver',
     'Message', 'MessageSegment', 'escape', 'unescape',
+    'check_permission', 'has_permission', 'permission_bits',
+    'CommandSession', 'NLPSession', 'NoticeSession', 'RequestSession',
+    'split_command',
 ]
