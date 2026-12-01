@@ -127,8 +127,10 @@ ln -s /home/coffee/Projects/github/kanna_connection_redive_2 \
    超过 30 QPM 后接口失败会 fallback 为“未知”（不崩，但名字缺失）。07 的
    `BotProxy` 没有对 `get_group_member_info` 做限流；本 ticket 未改兼容层。
    建议 17/18 评估预热或令牌桶。
-5. **启动序列未验证**：`monitor_registry.bot_id == self_id`、8 个 `on_startup`、
-   登录/刷新任务属于 ticket 17；本 ticket 只保证注册与命令链。
+5. **启动序列（ticket 17 已完成）**：实测只有 **6 个** 真实 `on_startup`
+   （`jjckiller/query_jjc.py` 的钩子因模块未被 import 而不注册），顺序、失败处理、
+   幂等、`monitor_registry.bot_id == self_id` 与 WebUI 已移除的结论见
+   `docs/nb2-kanna-startup.md`。
 6. **代理环境**：本机 `no_proxy` 含 `[::1]`，httpx 1.x 在 import 时抛
    `InvalidURL`（kanna `client/apiclient.py` 构造 `httpx.AsyncClient`）。测试
    子进程剥离代理变量；生产 `.env`/shell 不应带这种 `no_proxy` 值。

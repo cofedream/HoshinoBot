@@ -122,10 +122,20 @@ def init(*, driver: str | None = None, **kwargs):
 
     @driver_obj.on_startup
     async def _hoshino_startup():
-        from . import service
+        from . import service, startup
 
-        await service.run_startups()
+        # ticket 17：按注册顺序执行插件 startup，逐步打日志、失败即阻断；
+        # 调度器必须等 startup 完成后才启动。
+        await startup.run_startups()
         service.scheduler.start()
+
+    @driver_obj.on_shutdown
+    async def _hoshino_shutdown():
+        # ticket 17：先停定时任务与后台任务、释放 DB，再由 adapter 断开 WS
+        # （nb2 的 shutdown 钩子倒序执行，本函数注册在 adapter 之后，所以先跑）。
+        from . import startup
+
+        await startup.shutdown()
 
     # nb1 插件在 import 阶段就写 ``from nonebot import CommandSession`` 等；
     # 必须在加载插件前把兼容名装到 nb2 的 nonebot 包上。
