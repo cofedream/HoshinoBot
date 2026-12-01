@@ -13,6 +13,32 @@ for _key in ('ALL_PROXY', 'all_proxy'):
     if _value and _value.lower().startswith('socks://'):
         os.environ[_key] = 'socks5://' + _value[len('socks://'):]
 
+
+def sanitize_no_proxy(environ=None) -> None:
+    """去掉 NO_PROXY 里 httpx 不认的方括号 IPv6 条目（如本机的 `[::1]`）。
+
+    urllib 会把 `NO_PROXY` / `no_proxy` 的每一项直接当成 httpx 的 URLPattern，
+    `[::1]` 会被解析成 `Invalid port: ':1]'`，而 kanna 在 import 阶段就建
+    httpx.AsyncClient，所以必须在 import hoshino 之前清洗。大小写两个变量
+    取并集后写回，避免残留大小写不一致的旧值。
+    """
+    environ = os.environ if environ is None else environ
+    entries = []
+    for key in ('NO_PROXY', 'no_proxy'):
+        for entry in (environ.get(key) or '').split(','):
+            entry = entry.strip()
+            if entry and '[' not in entry and ']' not in entry and entry not in entries:
+                entries.append(entry)
+    value = ','.join(entries)
+    for key in ('NO_PROXY', 'no_proxy'):
+        if value:
+            environ[key] = value
+        else:
+            environ.pop(key, None)
+
+
+sanitize_no_proxy()
+
 import nonebot
 
 import hoshino
