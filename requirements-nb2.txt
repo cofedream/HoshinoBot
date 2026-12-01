@@ -28,3 +28,13 @@ zhconv==1.4.3
 pygtrie==2.5.0
 apscheduler==3.11.3
 pytz==2026.6
+
+# 插件运行时依赖（ticket 15：pcr-query）
+# - requests：查公会/公会总表走 B 站工具箱接口，插件入口顶层就 import；
+# - msgpack / pycryptodome / python-dateutil：详细查询的游戏登录栈
+#   （pcr-query 的 game/）延迟导入，缺了不影响插件加载与查公会；补上是为了
+#   详细查询可用，也为了能跑 pcr-query 自带的 test_game_client.py。
+requests==2.34.2
+msgpack==1.2.4
+pycryptodome==4.7.0
+python-dateutil==3.0.0
