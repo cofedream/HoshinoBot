@@ -153,6 +153,12 @@ def init(*, driver: str | None = None, **kwargs):
 
     plugin_loader.load_modules()
 
+    # ticket 11：认领码 `/注册` 是基座能力（不在 MODULES_ON 里），放在插件加载
+    # 之后注册，保证始终可用；`claim.register()` 自身幂等。
+    from . import claim
+
+    claim.register()
+
     return driver_obj
 
 
