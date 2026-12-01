@@ -126,3 +126,22 @@ print('PERMISSION_SHIM_OK')
     assert result.returncode == 0, result.stderr
     assert 'PERMISSION_SHIM_OK' in result.stdout
 
+def test_uninstall_nonebot_shims_removes_get_bot(run_python):
+    """review 修复：uninstall 漏删 ``get_bot``，测试间会残留已绑定的门面。"""
+    code = r'''
+import nonebot
+from hoshino.compat.nonebot import install_nonebot_shims, uninstall_nonebot_shims
+
+install_nonebot_shims()
+assert nonebot.get_bot is not None
+assert nonebot.get_self_ids is not None
+
+uninstall_nonebot_shims()
+missing = [name for name in ('get_bot', 'get_self_ids')
+           if hasattr(nonebot, name)]
+assert missing == [], missing
+print('UNINSTALL_OK')
+'''
+    result = run_python(code)
+    assert result.returncode == 0, result.stderr
+    assert 'UNINSTALL_OK' in result.stdout

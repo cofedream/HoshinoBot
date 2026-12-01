@@ -7,7 +7,8 @@
 - ``get_friend_list``：官方平台没有好友列表接口（spec §6：``ls -f`` 作废）；
   返回一个可见的“不可用”占位，而不是空列表或异常——插件没有 try/except，
   异常只会进日志，用户在聊天里什么都看不到；
-- ``set_group_leave``：官方平台没有退群 API；这里不调用 adapter，记 WARN 后抛
+- ``set_group_leave``：官方平台没有退群 API；这里不调用 adapter，先向群发一条
+  “请管理员手动将 bot 移出群”的提示（提示发送失败只记日志），再抛
   ``CQHttpError``，让插件的“失败群”清单如实反映操作失败，而不是伪造成功。
 - ``call_action``：kanna 的 ``导出原始box`` / 一键规划等命令直接调
   ``bot.call_action(action='upload_group_file')``；官方平台没有群文件上传
@@ -98,6 +99,14 @@ async def _set_group_leave(self, *, group_id, self_id=None, **kwargs):
     logger.warning(
         f'官方平台不提供退群 API（set_group_leave）：group_id={group_id}；'
         '未调用 adapter，请群管理员手动将本 bot 移出群')
+    message = ('本 bot 无法主动退群：官方平台不提供退群 API（set_group_leave）。'
+               '请群管理员手动将本 bot 移出本群。')
+    try:
+        # 提示本身也是主动消息，可能被群开关/配额拦下；失败只记日志，
+        # 不能掩盖“退群失败”这个事实。
+        await self.send_group_msg(group_id=group_id, message=message)
+    except Exception as exc:
+        logger.warning(f'退群提示发送失败（group_id={group_id}）：{exc!r}')
     raise CQHttpError(
         '官方平台不支持 bot 主动退群（set_group_leave 不可用）；'
         '请群管理员手动移除本 bot')

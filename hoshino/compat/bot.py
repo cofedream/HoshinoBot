@@ -25,6 +25,9 @@
     HOSHINO_PROACTIVE_QPM=30            # bot 维度每分钟上限（认证 60 / 未认证 30）
     HOSHINO_PROACTIVE_DAILY_PER_GROUP=1000
 
+主动消息除 env 外还要逐群确认 ``get_group_bot_state(group_id)`` 的
+``allow_proactive_msg``（10 分钟缓存；API 失败时 WARN 并回退到 env 判断）。
+
 被动回复档位：默认 5；若 ``get_group_bot_state`` 报告 bot 在该群的
 ``member_role`` 是 ``owner`` / ``admin``，按 50 处理。拿不到状态时降级为 5 并
 WARN。可用 ``HOSHINO_PASSIVE_ADMIN_GROUPS`` 显式把群标成 50 档（openid 或 vuin），
@@ -33,6 +36,7 @@ WARN。可用 ``HOSHINO_PASSIVE_ADMIN_GROUPS`` 显式把群标成 50 档（openi
 
 from __future__ import annotations
 
+import asyncio
 import os
 import time
 from collections import deque
@@ -69,12 +73,18 @@ DEFAULT_MSG_ID_TTL = 360.0
 DEFAULT_QUOTA_WINDOW = 3600.0
 #: bot 群内角色缓存时间，避免每条消息都打一次 get_group_bot_state。
 DEFAULT_GROUP_ROLE_TTL = 600.0
+#: 群 ``allow_proactive_msg`` 缓存时间（主动消息逐群开关也要 10 分钟缓存）。
+DEFAULT_PROACTIVE_STATE_TTL = 600.0
 #: 文本分片阈值；官方单条约 2000 字符，保守取 1500。
 DEFAULT_MAX_TEXT_CHARS = 1500
 #: 主动消息 bot 维度每分钟上限：认证 60 / 未认证 30，默认按保守的 30。
 DEFAULT_PROACTIVE_QPM = 30
 #: 主动消息单群每天上限。
 DEFAULT_PROACTIVE_DAILY_PER_GROUP = 1000
+#: ``get_group_member_info`` 缓存时间（群名片/角色变化不频繁）。
+DEFAULT_MEMBER_INFO_TTL = 600.0
+#: ``get_group_member_info`` 每分钟上限；平台对成员查询有限制，按保守的 30 QPM。
+DEFAULT_MEMBER_QPM = 30
 
 PROACTIVE_ENABLED_ENV = 'HOSHINO_PROACTIVE_MSG'
 PROACTIVE_GROUPS_ENV = 'HOSHINO_PROACTIVE_GROUPS'
@@ -294,14 +304,19 @@ class ProactiveGate:
                  groups: Optional[Iterable[str]] = None,
                  qpm: Optional[int] = None,
                  daily_per_group: Optional[int] = None,
+                 state_lookup=None,
+                 state_ttl: float = DEFAULT_PROACTIVE_STATE_TTL,
                  clock=time.monotonic):
         self._enabled = enabled
         self._groups = None if groups is None else {str(g).strip() for g in groups}
         self._qpm = qpm
         self._daily = daily_per_group
+        self._state_lookup = state_lookup
+        self._state_ttl = state_ttl
         self._clock = clock
         self._minute_window: Deque[float] = deque()
         self._daily_counts: Dict[str, Deque[float]] = {}
+        self._group_states: Dict[str, Tuple[Optional[bool], float]] = {}
 
     def _groups_now(self) -> set[str]:
         return self._groups if self._groups is not None else _env_csv(PROACTIVE_GROUPS_ENV)
@@ -320,11 +335,51 @@ class ProactiveGate:
             return True
         return False
 
-    def check(self, *, group_openid: Optional[str] = None,
-              group_vuin: Optional[int] = None) -> Tuple[bool, str]:
-        """返回 ``(是否允许, 原因)``；允许时同时占用一条限流额度。"""
+    async def _allow_proactive_for_group(
+            self, group_openid: str) -> Optional[bool]:
+        """查 ``get_group_bot_state(group_id).allow_proactive_msg``（10 分钟缓存）。
+
+        返回 ``None`` 表示“查不到”：API 异常或字段缺失时 WARN 并回退到 env
+        判断——不能因为一次 API 失败就把整批主动消息静默丢掉。
+        """
+        now = self._clock()
+        cached = self._group_states.get(group_openid)
+        if cached is not None and now < cached[1]:
+            return cached[0]
+        if self._state_lookup is None:
+            return None
+        try:
+            state = await self._state_lookup(group_openid)
+        except Exception as exc:
+            logger.warning(
+                f'无法获取群 {group_openid} 的 allow_proactive_msg：{exc!r}；'
+                f'回退到环境变量判断（{PROACTIVE_ENABLED_ENV} / {PROACTIVE_GROUPS_ENV}）')
+            return None
+        allowed = _field(state, 'allow_proactive_msg', None)
+        if allowed is None:
+            logger.warning(
+                f'群 {group_openid} 的 get_group_bot_state 未返回 '
+                f'allow_proactive_msg；回退到环境变量判断')
+            return None
+        allowed = bool(allowed)
+        self._group_states[group_openid] = (allowed, now + self._state_ttl)
+        return allowed
+
+    async def check(self, *, group_openid: Optional[str] = None,
+                    group_vuin: Optional[int] = None) -> Tuple[bool, str]:
+        """返回 ``(是否允许, 原因)``；允许时同时占用一条限流额度。
+
+        env 开关/白名单是第一道闸门；群内 ``allow_proactive_msg`` 是第二道
+        （官方平台的两个开关彼此独立）。私聊没有群状态可查，只走 env。
+        """
         if not self.configured(group_openid=group_openid, group_vuin=group_vuin):
             return False, '主动消息开关未开启（未设置 HOSHINO_PROACTIVE_MSG / 群白名单）'
+
+        if group_openid is not None:
+            allowed = await self._allow_proactive_for_group(group_openid)
+            if allowed is False:
+                return False, (f'群 {group_openid} 未开启 allow_proactive_msg '
+                               f'（get_group_bot_state），主动消息丢弃')
 
         now = self._clock()
         qpm = self._qpm if self._qpm is not None else _env_int(
@@ -374,10 +429,12 @@ class BotProxy:
                  proactive: Optional[ProactiveGate] = None,
                  admin_groups: Optional[Iterable[str]] = None,
                  max_text_chars: int = DEFAULT_MAX_TEXT_CHARS,
+                 member_qpm: Optional[int] = None,
                  clock=time.monotonic):
         self._store = store
         self.ledger = ledger or PassiveReplyLedger(clock=clock)
-        self.proactive = proactive or ProactiveGate(clock=clock)
+        self.proactive = proactive or ProactiveGate(
+            clock=clock, state_lookup=self._group_bot_state)
         self.max_text_chars = int(max_text_chars)
         self._clock = clock
         groups = admin_groups if admin_groups is not None else _env_csv(
@@ -385,6 +442,10 @@ class BotProxy:
         self._admin_groups = {str(g).strip() for g in groups if str(g).strip()}
         self._group_limits: Dict[str, Tuple[int, float]] = {}
         self._silences: Dict[Tuple[Any, Any], float] = {}
+        self._member_qpm = member_qpm
+        self._member_cache: Dict[Tuple[str, str], Tuple[dict, float]] = {}
+        self._member_calls: Deque[float] = deque()
+        self._sleep = asyncio.sleep
 
     # ------------------------------------------------------------- 兼容属性
 
@@ -650,7 +711,7 @@ class BotProxy:
             if slot is not None:
                 params = {'msg_id': slot.message_id, 'msg_seq': slot.msg_seq}
             else:
-                allowed, reason = self.proactive.check(
+                allowed, reason = await self.proactive.check(
                     group_openid=target.group_openid,
                     group_vuin=target.group_vuin,
                 )
@@ -735,6 +796,10 @@ class BotProxy:
 
         self._group_limits[group_openid] = (limit, now + DEFAULT_GROUP_ROLE_TTL)
         return limit
+
+    async def _group_bot_state(self, group_openid: str):
+        """主动消息闸门的 API 缝：查群状态（测试 monkeypatch ``_call_api``）。"""
+        return await self._call_api('get_group_bot_state', group_id=group_openid)
 
     async def _call_send(self, target: _Target, adapter_message: AdapterMessage,
                          params: Dict[str, Any]):
@@ -912,11 +977,19 @@ class BotProxy:
                                     **kwargs):
         group_openid = self._resolve_param_openid(group_id)
         user_openid = self._resolve_param_openid(user_id)
+        key = (str(group_openid), str(user_openid))
+
+        now = self._clock()
+        cached = self._member_cache.get(key)
+        if cached is not None and now < cached[1]:
+            return dict(cached[0])
+
+        await self._member_rate_limit()
         member = await self._call_api(
             'get_group_member',
             group_openid=group_openid, member_openid=user_openid)
         username = _field(member, 'username') or ''
-        return {
+        result = {
             'group_id': self._resolve_param_vuin(group_id),
             'user_id': self._resolve_param_vuin(user_id),
             'nickname': username,
@@ -924,6 +997,28 @@ class BotProxy:
             'role': _field(member, 'member_role') or '',
             'bot': bool(_field(member, 'bot', False)),
         }
+        self._member_cache[key] = (result, self._clock() + DEFAULT_MEMBER_INFO_TTL)
+        return dict(result)
+
+    async def _member_rate_limit(self) -> None:
+        """``get_group_member_info`` 的最小限速：60 秒窗口最多 30 次。
+
+        pcrclanbattle 的批量查人会瞬间打满成员查询；超限时等窗口滑出再发，
+        不丢请求、也不无限并发。``self._sleep`` 是测试缝。
+        """
+        qpm = self._member_qpm if self._member_qpm is not None else DEFAULT_MEMBER_QPM
+        now = self._clock()
+        while self._member_calls and now - self._member_calls[0] >= 60.0:
+            self._member_calls.popleft()
+        if len(self._member_calls) >= qpm:
+            wait = 60.0 - (now - self._member_calls[0])
+            if wait > 0:
+                logger.info(f'get_group_member_info 触发 {qpm} qpm 限速，等待 {wait:.1f}s')
+                await self._sleep(wait)
+                now = self._clock()
+                while self._member_calls and now - self._member_calls[0] >= 60.0:
+                    self._member_calls.popleft()
+        self._member_calls.append(now)
 
     async def set_group_ban(self, *, group_id, user_id, duration,
                             self_id=None, **kwargs):
