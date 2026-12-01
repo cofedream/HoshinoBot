@@ -1,12 +1,11 @@
+import base64
 import os
 from urllib.parse import urljoin
 from urllib.request import pathname2url
 
-from nonebot import MessageSegment
-from PIL import Image
+from hoshino.compat.message import MessageSegment
 
 import hoshino
-from hoshino import util
 
 class ResObj:
     def __init__(self, res_path):
@@ -31,6 +30,17 @@ class ResObj:
         return os.path.exists(self.path)
 
 
+def _file2b64(path):
+    """把资源文件读成 ``base64://`` 串，供 nb2 出站上传。
+
+    nb1 走 ``util.pic2b64(self.open())``，即先用 PIL 解码再统一存成 PNG。
+    nb2 的测试/早期环境尚未装 Pillow（插件依赖随模块票补入），这里直接
+    编码原始文件字节；协议内仍是合法图片消息，且省掉一次重编码。
+    """
+    with open(path, 'rb') as f:
+        return 'base64://' + base64.b64encode(f.read()).decode()
+
+
 class ResImg(ResObj):
     @property
     def cqcode(self) -> MessageSegment:
@@ -40,12 +50,15 @@ class ResImg(ResObj):
             return MessageSegment.image(f'file:///{os.path.abspath(self.path)}')
         else:
             try:
-                return MessageSegment.image(util.pic2b64(self.open()))
+                return MessageSegment.image(_file2b64(self.path))
             except Exception as e:
                 hoshino.logger.exception(e)
                 return MessageSegment.text('[图片出错]')
 
-    def open(self) -> Image:
+    def open(self):
+        """返回 PIL Image；Pillow 延迟导入，未安装时只影响本方法。"""
+        from PIL import Image
+
         try:
             return Image.open(self.path)
         except FileNotFoundError:
