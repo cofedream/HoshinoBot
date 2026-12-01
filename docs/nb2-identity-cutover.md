@@ -71,7 +71,9 @@ PY
 
 把结论写成 `overrides.tsv`（**coffee 写，agent 不碰**）：
 `.scratch/nb2-migration/identity/overrides.tsv`，两列：
-`<32 位 hex openid>\t<目标 vuin>`，`#` 开头为注释。
+`<32 位 hex openid>\t<目标 vuin>`，`#` 开头为注释。模板见同目录的
+`overrides.tsv.example`；真实 `overrides.tsv` 由人填写、**不入库**（已写进
+`.gitignore`）。
 
 ## 3. 写 override（人执行命令）
 
@@ -212,7 +214,7 @@ diff -u /tmp/__bot__.py /tmp/__bot__.rekeyed.py
 - [ ] 配置里的超管在沙箱或生产验证权限通过 —— 第 6 步 `/ls -f`；
 - [ ] 认领码流程完整演练一次（发码 → 输码 → 权限生效）—— 第 6 步；
 - [ ] `self_id` 校验：生产 `4011264549`，与 kanna `monitor_registry.bot_id` 一致；
-- [ ] 采集结果写入 `.scratch/nb2-migration/identity/overrides.tsv`（coffee 写）。
+- [ ] 采集结果写入 `.scratch/nb2-migration/identity/overrides.tsv`（coffee 写，真实数据不入库；模板 `overrides.tsv.example`）。
 
 ## 附：代码侧事实（供 review）
 
