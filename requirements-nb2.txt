@@ -1,0 +1,20 @@
+# HoshinoBot nb2 运行时依赖（与 nb1 的 requirements.txt 互斥，不能共用 venv）
+#
+# 安装：
+#     python3.10 -m venv .venv-nb2
+#     .venv-nb2/bin/pip install -r requirements-nb2.txt
+#
+# 说明：
+# - nb1/nb2 的 import 名都是 `nonebot`，旧 `.venv` 保留给 master，勿混装。
+# - 版本以 ticket 04 的 spike 实测（nonebot2 2.5.0 / adapter-qq 1.7.4）为准。
+# - 插件自身的依赖（Pillow、matplotlib、aiohttp 等）在后续模块票中逐个补入。
+
+nonebot2==2.5.0
+nonebot-adapter-qq==1.7.4
+nonebot-plugin-apscheduler==0.5.0
+
+# driver（~httpx+~websockets）与配置桥的直接依赖
+httpx==0.29.0
+websockets==16.1.1
+python-dotenv==1.2.4
+loguru==0.8.0

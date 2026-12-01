@@ -1,19 +1,24 @@
+"""Hoshino 实例配置模板（nb2）。
+
+部署时把本目录复制为 `hoshino/config/`，再按需改 `__bot__.py`。
+本文件只负责加载默认值与实例配置，真正的逻辑在 `hoshino/config_bridge.py`。
+"""
+
 import importlib
-import os
+
 from hoshino import log
-from nonebot.default_config import *
-from .__bot__ import *
+from hoshino.config_bridge import load
 
-# check correctness
-RES_DIR = os.path.expanduser(RES_DIR)
-assert RES_PROTOCOL in ('http', 'file', 'base64')
-assert len(SUPERUSERS) >= 1
+globals().update(load(__name__))
 
-# load module configs
 logger = log.new_logger('config', DEBUG)
+
 for module in MODULES_ON:
     try:
-        importlib.import_module('hoshino.config.' + module)
+        importlib.import_module(f'{__name__}.{module}')
         logger.info(f'Succeeded to load config of "{module}"')
-    except ModuleNotFoundError:
-        logger.warning(f'Not found config of "{module}"')
+    except ModuleNotFoundError as exc:
+        if exc.name == f'{__name__}.{module}':
+            logger.warning(f'Not found config of "{module}"')
+        else:
+            raise

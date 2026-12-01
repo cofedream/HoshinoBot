@@ -1,7 +1,9 @@
 # Config Files
 config.py
 config.json
-hoshino/config/
+# 实例配置本地保留；配置加载器是代码，随仓库走
+hoshino/config/*
+!hoshino/config/__init__.py
 local_coolq_config/
 
 # Database
