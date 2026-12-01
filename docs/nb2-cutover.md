@@ -58,8 +58,10 @@
 
    放在仓库外（如 `~/nb2-cutover.env`），窗口内再替换 `.env`；`--check --env-file` 可提前校验。
 
-4. **确认超管与 override**：`hoshino/config/__bot__.py` 的 `SUPERUSERS` 只含 vuin；
-   超管已在目标群发过言（事件里能拿到 openid）；`DEFAULT_OVERRIDES` 已定稿。
+4. **身份侧准备（ticket 11）**：按 `docs/nb2-identity-cutover.md` §1–§5 完成
+   超管采集 → `overrides.tsv` → 认领码 → `rekey_config.py` 重键与人工安装；
+   最终 `hoshino/config/__bot__.py` 的 `SUPERUSERS`/名单只含 vuin
+   （重键 `--dry-run` 应 0 个无法映射、0 个将改写）。
 5. **回滚齿轮**：确认旧 `.venv/bin/python` 能 `import nonebot, aiocqhttp`；
    确认 Gensokyo 与旧 bot 的启动命令；确认备份盘空间 ≥ `data.db` 两倍。
 6. **公告**：02:00–04:00 维护，期间 bot 不可用。
@@ -78,14 +80,15 @@ cp -a hoshino/config "$BK/config"
 cp -aL hoshino/modules/kanna_connection_redive_2/resource/data/data.db "$BK/data.db"
 cp -a /home/coffee/Applications/Gensokyo/idmap-identity.db "$BK/idmap-identity.db"
 cp -a .env "$BK/env"
-find "$BK" -type f -exec sha256sum {} + | tee "$BK/sha256.txt"
+[ -f ~/.hoshino/nb2-identity.sqlite3 ] && cp -a ~/.hoshino/nb2-identity.sqlite3 "$BK/identity.sqlite3" || true
+find "$BK" -type f -not -name sha256.txt -exec sha256sum {} + | tee "$BK/sha256.txt"
 ls -l "$BK"
 ```
 
 **验证**
 
 - `git tag -l pre-nb2-cutover` 有输出；tag 指向 master 最后一个 commit。
-- 四份备份齐全且非空；`sha256.txt` 已生成。
+- 四份备份齐全且非空；身份库已存在时要多一份 `$BK/identity.sqlite3`；`sha256.txt` 已生成。
 - `pgrep -af "gensokyo|HoshinoBot/run.py"` 在停栈前**有**旧进程（正常）。
 
 **失败处置**
@@ -120,8 +123,13 @@ git rev-parse --short HEAD                 # 记录到证据
     --target ~/.hoshino/nb2-identity.sqlite3 --dry-run
 ```
 
-**dry-run 验证**：打印 `将导入 42 条、丢弃 4 条、override 1 条`（42 **不含**切流前补采数）；
+**dry-run 验证**：`将导入 42 条`、`丢弃 4 条`（42 **不含**切流前补采数）；
+`override` 条数 = 1（默认 pin）+ ticket 11 额外 pin（以目标库里已有 override 为准，可能 >1）；
 群注册表种子数符合 spec §5.1；目标库 `~/.hoshino/nb2-identity.sqlite3` **未被创建/修改**。
+
+> 若 ticket 11 已在 D-1 把 override/认领码写进 `~/.hoshino/nb2-identity.sqlite3`，
+> 目标库会已存在：这是预期，`--apply` 幂等合并；S3 已把它一并备份。
+> 身份侧完整流程见 `docs/nb2-identity-cutover.md`。
 
 dry-run 通过后再 apply：
 
@@ -136,7 +144,7 @@ sqlite3 ~/.hoshino/nb2-identity.sqlite3 \
 
 **apply 验证**
 
-- `identities = 42 + 补采数`、`overrides = 1`、`group_registry = 预期群数`。
+- `identities = 42 + 补采数`、`overrides = 1 + ticket 11 额外 pin 数`、`group_registry = 预期群数`。
 - 再跑一次 `--dry-run`：应显示“新增 0 / 已存在 42”，确认幂等。
 - 抽查任一 openid 能反查回 vuin。
 
@@ -274,6 +282,7 @@ cmp "$BK/idmap-identity.db" /home/coffee/Applications/Gensokyo/idmap-identity.db
 `cutover.py` 的预检项：`P01` 主 checkout/`P02` 分支与 tag/`P03` 工作区/
 `P04` `.venv-nb2`/`P05` 旧 venv/`P06` 未跟踪依赖/`P07` kanna 数据目录与 `temp/`/
 `P08` 生产应用凭证/`P09` NO_PROXY 清洗/`P10` idmap 源/`P11` 身份库目标可写。
+身份/配置/认领码侧的预检与验收在 `docs/nb2-identity-cutover.md`。
 
 **与票面的差异（有意为之）**
 

@@ -439,8 +439,8 @@ STEPS = (
     Step(
         'S2', '预检', '公告；确认超管与 override 表', 'coffee',
         ('群公告：02:00–04:00 维护，期间 bot 不可用',
-         '确认 hoshino/config/__bot__.py 的 SUPERUSERS 只含 vuin',
-         '确认 DEFAULT_OVERRIDES 已定稿并随 feat/nb2-migration 部署'),
+         '按 docs/nb2-identity-cutover.md §1–§5 完成：采集超管 → override 表 → 认领码',
+         '确认 hoshino/config/__bot__.py 的 SUPERUSERS 只含 vuin（重键 --dry-run 0 无法映射）'),
         ('配置里没有未锚定的真实 QQ 号',
          '目标群超管近期发过言（事件能拿到 openid）'),
         '未采集到超管 → 先走 ticket 11 的认领流程；不要带病切流', True,
@@ -453,10 +453,11 @@ STEPS = (
          'cp -a hoshino/config "$BK/config"',
          'cp -aL hoshino/modules/kanna_connection_redive_2/resource/data/data.db "$BK/data.db"',
          'cp -a /home/coffee/Applications/Gensokyo/idmap-identity.db "$BK/idmap-identity.db"',
-         'cp -a .env "$BK/env"'),
+         'cp -a .env "$BK/env"',
+         '[ -f ~/.hoshino/nb2-identity.sqlite3 ] && cp -a ~/.hoshino/nb2-identity.sqlite3 "$BK/identity.sqlite3" || true'),
         ('git tag -l pre-nb2-cutover 有输出',
-         'find "$BK" -type f -exec sha256sum {} + | tee "$BK/sha256.txt" 无报错',
-         'ls -l "$BK" 四份备份齐全且非空'),
+         'find "$BK" -type f -not -name sha256.txt -exec sha256sum {} + | tee "$BK/sha256.txt" 无报错',
+         'ls -l "$BK" 四份备份齐全且非空；身份库若已存在也要在 $BK/identity.sqlite3'),
         'tag 已存在 → 不要覆盖，先确认上次切流已结束；备份失败 → 停在冻结，不起新栈', True,
     ),
     Step(
@@ -493,7 +494,7 @@ STEPS = (
          'sqlite3 ~/.hoshino/nb2-identity.sqlite3 '
          '"select count(*) from identities; select count(*) from overrides; '
          'select count(*) from group_registry;"'),
-        ('identities = 42 + 补采数；overrides = 1；group_registry = 预期群数',
+        ('identities = 42 + 补采数；overrides = 1 + ticket 11 额外 pin 数；group_registry = 预期群数',
          '重跑 --dry-run 显示“新增 0 / 已存在 42”，确认幂等',
          '任意 openid 可反查到 vuin（日志或 sqlite 抽查）'),
         '校验 ≠ 42 + 补采数 → 回滚触发条件 1，立即执行 S14',
