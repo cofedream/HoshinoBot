@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 import hoshino
 from hoshino import log, priv, trigger
 from hoshino.compat.exception import (CanceledException, FinishedException,
-                                      SwitchException)
+                                      PausedException, SwitchException)
 from hoshino.compat.permission import has_permission
 from hoshino.compat.scheduler import scheduler
 from hoshino.compat.session import (CommandSession, NoticeSession,
@@ -198,7 +198,21 @@ def message_preprocessor(func: Callable) -> Callable:
 def on_command(name, *, aliases=(), permission=None, only_to_me=True,
                shell_like=False, privileged=False, service=None,
                deny_tip=None, **kwargs) -> Callable:
-    """注册一个 nb1 形状的命令；handler 收到 :class:`CommandSession`。"""
+    """注册一个 nb1 形状的命令；handler 收到 :class:`CommandSession`。
+
+    返回的 handler 上带 nb1 的 ``.args_parser`` 装饰器（ticket 19）::
+
+        @sv.on_command('上传作业')
+        async def upload(session): ...
+
+        @upload.args_parser
+        async def _(session): ...
+
+    解析函数挂在 handler 的 ``args_parser_func`` 上，命令触发时由分发器在
+    handler 之前调用（nb1 ``Command.run`` 的顺序：args_parser → Service 包装
+    → 插件 handler）。因此对 ``Service.on_command`` 与模块级
+    ``on_command`` 都生效。
+    """
     if kwargs:
         # nb1 的 on_command 还有一些未用到的关键字（如 force_whitespace）；
         # 不静默忽略，记 DEBUG 便于排查。
@@ -206,6 +220,14 @@ def on_command(name, *, aliases=(), permission=None, only_to_me=True,
             f'on_command({name}) 忽略未支持的参数: {sorted(kwargs)}')
 
     def deco(func):
+        def args_parser(parser_func: Callable) -> Callable:
+            """nb1 的 ``Command.args_parser``：登记参数解析函数。"""
+            func.args_parser_func = parser_func
+            return parser_func
+
+        func.args_parser = args_parser
+        func.args_parser_func = getattr(func, 'args_parser_func', None)
+
         _commands.append(Command(
             names=_name_tuple(name),
             func=func,
@@ -484,7 +506,7 @@ class Service:
                             f'handled as command by {func.__name__}.')
                         return ret
                     except (FinishedException, CanceledException,
-                            SwitchException):
+                            PausedException, SwitchException):
                         raise
                     except Exception as e:
                         self.logger.error(
@@ -526,7 +548,8 @@ class Service:
                     return
                 try:
                     return await func(session)
-                except (FinishedException, CanceledException, SwitchException):
+                except (FinishedException, CanceledException,
+                        PausedException, SwitchException):
                     raise
                 except Exception as e:
                     self.logger.error(
@@ -548,7 +571,8 @@ class Service:
                     return
                 try:
                     return await func(session)
-                except (FinishedException, CanceledException, SwitchException):
+                except (FinishedException, CanceledException,
+                        PausedException, SwitchException):
                     raise
                 except Exception as e:
                     self.logger.error(
@@ -695,7 +719,8 @@ def sucmd(name, force_private=True, **kwargs) -> Callable:
                 return
             try:
                 return await func(session)
-            except (FinishedException, CanceledException, SwitchException):
+            except (FinishedException, CanceledException,
+                    PausedException, SwitchException):
                 raise
             except Exception as e:
                 sulogger.error(

@@ -9,7 +9,7 @@ from .argparse import ArgumentParser
 from .bot import BotProxy, PassiveReplyLedger, PassiveSlot, ProactiveGate
 from .event import CQEvent, EventDeduper, MessageIdMap, from_adapter_event
 from .exception import (CanceledException, CQHttpError, FinishedException,
-                        SwitchException)
+                        PausedException, SwitchException)
 from .identity import (IdentityResolver, get_identity_resolver,
                        set_identity_resolver)
 from .message import Message, MessageSegment, escape, unescape
@@ -22,7 +22,8 @@ __all__ = [
     'ArgumentParser',
     'BotProxy', 'PassiveReplyLedger', 'PassiveSlot', 'ProactiveGate',
     'CQEvent', 'EventDeduper', 'MessageIdMap', 'from_adapter_event',
-    'CanceledException', 'CQHttpError', 'FinishedException', 'SwitchException',
+    'CanceledException', 'CQHttpError', 'FinishedException', 'PausedException',
+    'SwitchException',
     'IdentityResolver', 'get_identity_resolver', 'set_identity_resolver',
     'Message', 'MessageSegment', 'escape', 'unescape',
     'HoshinoScheduler', 'scheduler',
