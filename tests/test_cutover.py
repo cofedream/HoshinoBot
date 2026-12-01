@@ -230,3 +230,16 @@ def test_check_before_branch_checkout_warns_instead_of_failing(tmp_path):
     assert '[WARN] P02' in output
     assert '[PASS] P09' in output
     assert '[FAIL]' not in output
+
+
+def test_check_fails_when_deployed_run_py_lacks_no_proxy_cleanup(tmp_path):
+    """P09 防止把没有 NO_PROXY 清洗的旧 run.py 部署出去。"""
+    root = make_checkout(tmp_path)
+    (root / 'run.py').write_text('print("old run.py without sanitizer")\n',
+                                encoding='utf-8')
+    args, env = check_args(root, tmp_path)
+    result = run_cutover(*args, env=env)
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    assert '[FAIL] P09' in output
+    assert 'sanitize_no_proxy' in output or 'NO_PROXY' in output
