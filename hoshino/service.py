@@ -53,6 +53,7 @@ __all__ = [
     'get_notice_handlers',
     'get_preprocessors',
     'get_request_handlers',
+    'get_startup_funcs',
     'message_preprocessor',
     'on_command',
     'on_notice',
@@ -187,6 +188,11 @@ def get_request_handlers() -> List[NoticeHandler]:
 
 def get_preprocessors() -> List[Callable]:
     return list(_preprocessors)
+
+
+def get_startup_funcs() -> List[Tuple[Optional['Service'], Callable]]:
+    """按注册顺序返回启动钩子（ticket 17 的启动序列消费）。"""
+    return list(_startup_funcs)
 
 
 def message_preprocessor(func: Callable) -> Callable:
