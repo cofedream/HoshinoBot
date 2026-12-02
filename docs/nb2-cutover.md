@@ -31,7 +31,7 @@
    ```
 
    - 目标：`P01/P04/P05/P06/P07/P10/P11` PASS。
-   - `P02 WARN`（还在 master）、`P08 FAIL`（`.env` 仍是测试应用）与 `P12 FAIL`
+   - `P02 WARN`（还在 main）、`P08 FAIL`（`.env` 仍是测试应用）与 `P12 FAIL`
      （`.env` 尚未写 `HOSHINO_IDMAP_DB`）在 D-1 属**预期**；
      窗口内切分支、换 `.env` 后重跑，必须 `0 FAIL`。
    - `P09 FAIL` 说明 `run.py` 缺 NO_PROXY 清洗，不应发生；确认部署的是
@@ -92,7 +92,7 @@ ls -l "$BK"
 
 **验证**
 
-- `git tag -l pre-nb2-cutover` 有输出；tag 指向 master 最后一个 commit。
+- `git tag -l pre-nb2-cutover` 有输出；tag 指向 main 之前最后一个 commit。
 - 四份备份齐全且非空；身份库已存在时要多一份 `$BK/identity.sqlite3`；`sha256.txt` 已生成。
 - `pgrep -af "gensokyo|HoshinoBot/run.py"` 在停栈前**有**旧进程（正常）。
 
@@ -105,7 +105,7 @@ ls -l "$BK"
 ## 3. 停旧栈、快照 idmap（约 10 分钟）
 
 ```bash
-# 人：停 Gensokyo；停旧 Hoshino（master + 旧 .venv）
+# 人：停 Gensokyo；停旧 Hoshino（main 之前提交 + 旧 .venv）
 pgrep -af "gensokyo|HoshinoBot/run.py"     # 应为空
 ss -ltnp | grep 61028                      # 应无监听（Gensokyo 反连端口）
 cp /home/coffee/Applications/Gensokyo/idmap-identity.db "$BK/idmap-identity.db"
@@ -221,9 +221,9 @@ tail -f log/nb2.log
 # 1) 停 nb2（1 min）
 pkill -f ".venv-nb2/bin/python run.py"; pgrep -af "run.py"
 
-# 2) 切回 master（1 min）
+# 2) 切回 main 之前（1 min）
 cd /home/coffee/Projects/github/HoshinoBot
-git checkout master && git rev-parse --short HEAD
+git checkout main~1 && git rev-parse --short HEAD
 
 # 3) 恢复备份（2 min）
 cp -a "$BK/config/." hoshino/config/
