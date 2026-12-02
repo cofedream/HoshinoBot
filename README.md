@@ -220,6 +220,8 @@ HOSHINO_IDMAP_DB=~/.hoshino/nb2-identity.sqlite3
 
 > 空库不需要手动填任何数据：第一条消息到达时会自动分配 vuin，群也会在第一次收到群消息时进入群注册表。
 
+超管可以用 `/me` 核对当前用户（群聊里还有群/频道）的 openid 与 vuin。身份映射是 openid 的确定性派生值，不做运行期改号，所以没有 Gensokyo 的 `/bind`；需要固定某个 openid 的 vuin（迁移、超管/黑名单、认领码）时按上面的导入/配置流程处理。
+
 ### 5. 复制并编辑实例配置
 
 ```bash

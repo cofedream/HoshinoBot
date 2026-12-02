@@ -197,6 +197,11 @@ def init(*, driver: str | None = None, **kwargs):
 
     claim.register()
 
+    # 身份诊断指令 `/me` 同理：基座能力，不随插件开关消失。
+    from . import identity_diag
+
+    identity_diag.register()
+
     return driver_obj
 
 
