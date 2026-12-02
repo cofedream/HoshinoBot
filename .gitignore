@@ -146,4 +146,6 @@ hoshino/modules/pcrjjc2
 .scratch/nb2-migration/identity/overrides.tsv
 
 # 迁移任务书与 spike 原始数据（含真实 openid，仅本地保留）
-.scratch/
+
+# 迁移 spike 原始抓包（含真实 openid，仅本地保留）
+.scratch/nb2-migration/spike/
