@@ -62,8 +62,9 @@
    放在仓库外（如 `~/nb2-cutover.env`），窗口内再替换 `.env`；`--check --env-file` 可提前校验。
    预检 `P12` 会检查 `HOSHINO_IDMAP_DB` 已写进 `.env`。
 
-4. **身份侧准备（ticket 11）**：按 `docs/nb2-identity-cutover.md` §1–§5 完成
-   超管采集 → `overrides.tsv` → 认领码 → `rekey_config.py` 重键与人工安装；
+4. **身份侧（已收敛，2026-12-02）**：单超管，`SUPERUSERS=[OWNER_QQ]`、`BLACK_LIST=[]`
+   已在主 checkout 的 `__bot__.py` 改好并备份；**跳过采集 / overrides / 认领码 / 重键**。
+   详见 `docs/nb2-identity-cutover.md` 顶部说明；
    最终 `hoshino/config/__bot__.py` 的 `SUPERUSERS`/名单只含 vuin
    （重键 `--dry-run` 应 0 个无法映射、0 个将改写）。
 5. **回滚齿轮**：确认旧 `.venv/bin/python` 能 `import nonebot, aiocqhttp`；
@@ -127,7 +128,7 @@ git rev-parse --short HEAD                 # 记录到证据
     --target ~/.hoshino/nb2-identity.sqlite3 --dry-run
 ```
 
-**dry-run 验证**：`将导入 42 + 补采数 条`、`丢弃 4 条`（补采数是切流前补进 idmap 快照的新增身份）；
+**dry-run 验证**：`将导入 42 条`、`丢弃 4 条`；
 `override` 条数 = 1（默认 pin）+ ticket 11 额外 pin（以目标库里已有 override 为准，可能 >1）；
 群注册表种子数符合 spec §5.1；目标库 `~/.hoshino/nb2-identity.sqlite3` **未被创建/修改**。
 同时确认 `HOSHINO_IDMAP_DB` 指向 `~/.hoshino/nb2-identity.sqlite3`（第 5 步写进 `.env`）。
@@ -149,7 +150,7 @@ sqlite3 ~/.hoshino/nb2-identity.sqlite3 \
 
 **apply 验证**
 
-- `identities = 42 + 补采数`、`overrides = 1 + ticket 11 额外 pin 数`、`group_registry = 预期群数`。
+- `identities = 42`、`overrides = 1`、`group_registry = 2`。
 - 再跑一次 `--dry-run`：应显示“新增 0 / 已存在 42 + 补采数”，确认幂等。
 - 抽查任一 openid 能反查回 vuin。
 
