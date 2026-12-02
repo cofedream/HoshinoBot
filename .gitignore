@@ -1,7 +1,9 @@
 # Config Files
 config.py
 config.json
-hoshino/config/
+# 实例配置本地保留；配置加载器是代码，随仓库走
+hoshino/config/*
+!hoshino/config/__init__.py
 local_coolq_config/
 
 # Database
@@ -117,7 +119,9 @@ celerybeat-schedule
 
 # Environments
 .env
+.env.local
 .venv
+.venv-nb2/
 env/
 venv/
 ENV/
@@ -137,3 +141,6 @@ venv.bak/
 # mypy
 .mypy_cache/
 hoshino/modules/pcrjjc2
+
+# 身份采集真实数据不入库；模板见 identity/overrides.tsv.example
+.scratch/nb2-migration/identity/overrides.tsv

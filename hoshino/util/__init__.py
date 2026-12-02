@@ -9,10 +9,24 @@ from io import BytesIO
 
 import pytz
 import zhconv
-from aiocqhttp.exceptions import ActionFailed
-from aiocqhttp.message import escape
-from matplotlib import pyplot as plt
-from PIL import Image
+
+# nb2 venv 里没有 aiocqhttp；兼容层提供同义的 escape 与异常类型。
+try:
+    from aiocqhttp.exceptions import ActionFailed
+except ImportError:  # nb2
+    from hoshino.compat.exception import CQHttpError as ActionFailed
+from hoshino.compat.message import escape
+
+# 图片相关依赖属于插件运行时依赖（ticket 13/14 逐个补入）。导入 util 本身
+# 不应因为没装 matplotlib/Pillow 就失败；真正调用绘图函数时再报错。
+try:
+    from matplotlib import pyplot as plt
+except ImportError:
+    plt = None
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 
 import hoshino
 from hoshino.typing import CQEvent, Message, Union
