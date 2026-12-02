@@ -5,6 +5,12 @@
 > 代码部分已就绪：`scripts/nb2/rekey_config.py`、`scripts/nb2/issue_claim_codes.py`、
 > `hoshino/claim.py`（`/注册`）。**本手册里标了「人」的步骤必须由 coffee 执行**。
 
+> **新增超管 / 黑名单用户不需要本文流程**：让对方发一条消息，从日志拿
+> `openid=… vuin=…`，把那个 **vuin** 直接写进 `hoshino/config/__bot__.py` 的
+> `SUPERUSERS` / `BLACK_LIST` 即可。本文只用于“**保留旧数据键**”：当某个人的
+> 新 openid 必须锚定到某个**已有 vuin**（例如 kanna 旧数据以真实 QQ 为键）时才用
+> pin 或认领码。本项目只有 coffee 自己属于这种情况，且已经 pin 好。
+
 ## ⚠️ agent 不能代做的部分
 
 以下动作涉及生产账号、真实人员或线上配置，**agent 不执行、也不能假装已执行**：
