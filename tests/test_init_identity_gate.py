@@ -90,3 +90,14 @@ def test_init_only_skips_identity_self_check(tmp_path):
 
     assert result.returncode == 0, output
     assert 'INIT_OK' in result.stdout
+
+def test_init_reads_idmap_db_from_dotenv(tmp_path):
+    """`.env` 里的 HOSHINO_IDMAP_DB 必须生效（nb2 不会把它写进 os.environ）。"""
+    db = make_identity_db(tmp_path)
+    (tmp_path / '.env').write_text(f'HOSHINO_IDMAP_DB={db}\n', encoding='utf-8')
+
+    result = run_init(base_env(), tmp_path)
+    output = result.stdout + result.stderr
+
+    assert result.returncode == 0, output
+    assert 'INIT_OK' in result.stdout

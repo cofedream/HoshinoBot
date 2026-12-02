@@ -102,6 +102,16 @@ def init(*, driver: str | None = None, **kwargs):
     if _driver is not None:
         raise RuntimeError('hoshino.init() 只能调用一次')
 
+    # nb2 的 Config 只把 `.env` 读进它自己的 settings，不会写 os.environ；
+    # 而 hoshino 的自检、脚本与运维命令读 os.environ。这里显式加载一次，
+    # 真实环境变量优先（override=False）。
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv('.env', override=False)
+    except Exception:
+        pass
+
     if driver is None:
         driver = os.environ.get('HOSHINO_DRIVER')
     if driver is not None:
@@ -113,7 +123,7 @@ def init(*, driver: str | None = None, **kwargs):
     # ticket 10/18 接线：生产启动必须能用身份解析器；否则第一条事件才炸，
     # 现场表现为“bot 活着但所有群命令无响应”。HOSHINO_INIT_ONLY=1 是离线冒烟
     # 开关（run.py 不进入事件循环），保持不要求身份库。
-    # 放在 nonebot.init 之后：.env 里的 HOSHINO_IDMAP_DB 已被加载进 os.environ。
+    # 放在 nonebot.init 之后；`.env` 已在本函数开头显式加载进 os.environ。
     if not os.environ.get('HOSHINO_INIT_ONLY'):
         from .compat.identity import get_identity_resolver
 
