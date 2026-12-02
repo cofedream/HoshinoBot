@@ -1,63 +1,61 @@
-# 目标 Python 版本：3.10（已按 CPython 3.10.22 实测验证。）
-# 子模块 kanna_connection_redive_2_web 使用了 3.10 才有的语法（如 `int | None`），
-# 因此整个 bot 需要跑在 Python 3.10 上。
+# HoshinoBot 运行时依赖（nonebot2 2.x）
 #
-# 安装方式：
-#     pip install -r requirements.txt -c constraints.txt
-# 本文件只表达「允许的版本范围」，实际装出的版本由同目录的 constraints.txt 锁定。
-# 有不少依赖已经处在 Requires-Python: >=3.10 的地板上（fastapi / uvicorn / sqlmodel /
-# sse-starlette / requests / wsproto / msgpack），离开锁文件后新版本可能不再支持 3.10。
+# 安装：
+#     python3.10 -m venv .venv
+#     .venv/bin/pip install -r requirements.txt
+#
+# 说明：
+# - nb1/nb2 的 import 名都是 `nonebot`，发行名却不同（nonebot vs nonebot2），装在一起会
+#   互相覆盖，不能共用 venv。本文件只描述 nb2；nb1 的依赖清单只存在于 `pre-nb2-cutover`
+#   tag 里，仅供回滚时按当时的清单重建旧环境。
+# - 版本以 ticket 04 的 spike 实测（nonebot2 2.5.0 / adapter-qq 1.7.4）为准；直接依赖
+#   一律用 `==` 钉死，升级请改本文件后新建干净 venv 重装 -> pip check -> 冒烟。
+# - 插件自身的依赖（Pillow、matplotlib、aiohttp 等）在后续模块票中逐个补入。
 
-# ===== Web 框架 / 机器人框架 =====
-Quart==0.20.0
-# Quart 0.14/0.15 的 app.py 在关闭时会调用 asyncio.gather(..., loop=loop)，
-# 而 loop 参数在 Python 3.10 已被移除，退出时必然抛 TypeError；同时 0.14 依赖的
-# Flask 1.x / MarkupSafe 1.x 在 3.10 下只能源码编译。这里直接升到 0.20.x。
-Flask>=3.0
-Werkzeug>=3.0
-Jinja2>=3.1
-MarkupSafe>=2.1
-hypercorn==0.14.4
-# hypercorn>=0.15 在 py<3.11 下用 taskgroup 包模拟 asyncio.Task.uncancel（3.11 才有），
-# 有活跃 websocket 时 Ctrl+C 会卡死（taskgroup/install.py:128 死循环、100% CPU）。
-# 0.14.x 自带 TaskGroup 实现，不使用 taskgroup 包，退出正常。
-wsproto>=1.0
-# 原来锁的 0.15.0 是 Quart 0.14 时代的产物，1.x 在 hypercorn 0.14.4 下实测 websocket 正常。
-nonebot[scheduler]==1.8.0
-aiocqhttp==1.4.4
-# aiocqhttp<=1.4.2 的元数据把 Quart 锁在 <0.15，无法配合上面升级后的 Quart；
-# 1.4.3 起才放宽为 Quart>=0.17，且不再强制依赖 aiocache。
+nonebot2==2.5.0
+nonebot-adapter-qq==1.7.4
 
-# ===== 通用依赖 =====
-aiohttp~=3.8.1
-lxml>=4.9.1
-pytz>=2019.3
-requests>=2.23.0
-sogou_tr_free~=0.0.8
-zhconv~=1.4.1
-Pillow~=9.5.0
-# 注意：Pillow>=10 移除了 ImageFont.getsize()，前置插件 convert2img 仍在用，
-# 所以停在 9.x 最后一个版本。
-matplotlib~=3.5.3
-# 3.5.x 仍有 cp310 wheel，且保留 'seaborn-pastel' 样式（3.6 起改名，pcrclanbattle 会报错）。
-numpy~=1.22.3
-# matplotlib 3.5 不兼容 numpy 2.x，numpy 1.22.4 是 3.10 下最后一个 1.22 版本。
-beautifulsoup4~=4.9.0
-pygtrie~=2.3.3
-tinydb~=4.1.1
-peony-twitter[all]~=2.1.2
-cloudscraper~=1.2.60
+# driver（~httpx+~websockets）与配置桥的直接依赖
+# 带 socks 支持：交互 shell 常见 ALL_PROXY=socks5://…，需要 socksio
+httpx[socks]==0.29.0
+websockets==16.1.1
+python-dotenv==1.2.4
+loguru==0.8.0
 
-# ===== kanna_connection_redive_2_web 新增依赖 =====
-fastapi>=0.110,<1.0
-uvicorn>=0.27,<1.0
+# 插件运行时依赖（ticket 08/09）
+# - zhconv / pygtrie：nb1 同形触发器（prefix/suffix 的繁简转换、最长前缀 trie）
+# - apscheduler：Service.scheduled_job 直接使用（裸包，不依赖 nonebot 插件生命周期，
+#   start 由 hoshino.init 的 driver startup 钩子负责）
+# - pytz：nb1 定时任务默认时区 Asia/Shanghai
+zhconv==1.4.3
+pygtrie==2.5.0
+apscheduler==3.11.3
+pytz==2026.6
+
+# 插件运行时依赖（ticket 14：priconne）
+# - Pillow：chara/arena/gacha 的头像与合成图；numpy：query.miner 的钻石表
+# - fuzzywuzzy：角色别称模糊匹配；beautifulsoup4：news.spider 解析官网 HTML
+# 说明：matplotlib 暂未安装（priconne 无绘图调用；util 对其是可选导入）。
+pillow==12.3.0
+numpy==2.2.6
+fuzzywuzzy==0.18.0
+beautifulsoup4==4.15.0
+
+# 插件运行时依赖（ticket 15：pcr-query）
+# - requests：查公会/公会总表走 B 站工具箱接口，插件入口顶层就 import；
+# - msgpack / pycryptodome / python-dateutil：详细查询的游戏登录栈
+#   （pcr-query 的 game/）延迟导入，缺了不影响插件加载与查公会；补上是为了
+#   详细查询可用，也为了能跑 pcr-query 自带的 test_game_client.py。
+requests==2.34.2
+msgpack==1.2.4
+pycryptodome==4.7.0
+python-dateutil==3.0.0
+
+# 插件运行时依赖（ticket 16：kanna）
+# - SQLAlchemy / sqlmodel / aiosqlite：kanna 17 张表的主库（resource/data/data.db）
+# - pandas：support_query 读 rank_exp.csv（导出/一键规划）
+# - 图片/解包复用 ticket 14/15 的 pillow / msgpack / pycryptodome
+SQLAlchemy>=2.0,<2.1
 sqlmodel>=0.0.16,<1.0
-sse-starlette>=2.0,<4.0
 aiosqlite>=0.19
-httpx[socks]>=0.27,<1.0
-# [socks] 会带上 socksio：环境里常见的 ALL_PROXY=socks5://... 需要它（run.py 会把
-# socks:// 规范化为 socks5://）。
 pandas>=2.0,<3.0
-pycryptodome>=3.19
-loguru>=0.7
-msgpack>=1.0

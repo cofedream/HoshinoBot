@@ -155,12 +155,12 @@ QQ群[![试用/赞助群](https://img.shields.io/badge/试用/赞助-Hoshinoの�
     ```powershell
     git clone https://github.com/Ice9Coffee/HoshinoBot.git
     cd HoshinoBot
-    py -3.10 -m pip install -r requirements.txt -c constraints.txt
+    py -3.10 -m pip install -r requirements.txt
     ```
-    >`requirements.txt` 是允许的版本范围，`constraints.txt` 锁定实际安装的版本，请在 Python 3.10 下使用。  
+    >依赖版本已在 `requirements.txt` 中逐个钉死，请在 Python 3.10 下使用。  
     >若此处有报错信息，请务必解决，将错误信息复制到百度搜索一般即可找到解决办法。  
     >
-    >若安装python依赖库时下载速度缓慢，可以尝试使用`py -3.10 -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt -c constraints.txt`
+    >若安装python依赖库时下载速度缓慢，可以尝试使用`py -3.10 -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt`
 
 4. 回到资源管理器，进入`hoshino`文件夹，将`config_example`文件夹复制一份，重命名为`config`，然后右键使用Notepad++打开其中的`__bot__.py`，按照其中的注释说明进行编辑。
 
@@ -235,7 +235,7 @@ QQ群[![试用/赞助群](https://img.shields.io/badge/试用/赞助-Hoshinoの�
     ```bash
     git clone https://github.com/Ice9Coffee/HoshinoBot.git
     cd HoshinoBot
-    python3.10 -m pip install -r requirements.txt -c constraints.txt
+    python3.10 -m pip install -r requirements.txt
     ```
 
 3. 编辑配置文件

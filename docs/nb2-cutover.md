@@ -221,9 +221,9 @@ tail -f log/nb2.log
 # 1) 停 nb2（1 min）
 pkill -f ".venv/bin/python run.py"; pgrep -af "run.py"
 
-# 2) 切回 main 之前（1 min）
+# 2) 切回迁移前（tag，1 min）；不要用 main~1，main 已向前推进
 cd /home/coffee/Projects/github/HoshinoBot
-git checkout main~1 && git rev-parse --short HEAD
+git checkout pre-nb2-cutover && git rev-parse --short HEAD
 
 # 3) 恢复备份（2 min）
 cp -a "$BK/config/." hoshino/config/
@@ -235,7 +235,8 @@ cmp "$BK/data.db" hoshino/modules/kanna_connection_redive_2/resource/data/data.d
 cmp "$BK/idmap-identity.db" /home/coffee/Applications/Gensokyo/idmap-identity.db
 
 # 4) 起 Gensokyo，再用旧 .venv 启动旧 Hoshino（5 min）
-#    注意：旧 .venv 已于 2026-12-02 删除；回滚前先按 requirements.txt + constraints.txt 重建。
+#    注意：旧 .venv 已于 2026-12-02 删除；回滚前先按 `pre-nb2-cutover` tag 下的
+#    requirements.txt + constraints.txt 重建（main 上的 requirements.txt 已是 nb2 清单）。
 # 5) 群里发一条 `查公会 事务所`，确认旧 bot 5 分钟内响应（3 min）
 ```
 

@@ -1,8 +1,0 @@
-# 测试依赖（在 requirements-nb2.txt 之上安装）
-#
-#     .venv/bin/pip install -r requirements-nb2-test.txt
-#
-# 测试不联网：nb2 用 `~httpx+~websockets` 驱动初始化，只建 client、不发起连接。
-
--r requirements-nb2.txt
-pytest==9.2.0
