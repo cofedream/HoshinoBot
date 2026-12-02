@@ -12,10 +12,10 @@ def test_identity_log_records_openid_and_vuin():
     sink = io.StringIO()
     sink_id = logger.add(sink, format='{message}', level='DEBUG')
     try:
-        log.log_identity(openid, OWNER_QQ, 'group message')
+        log.log_identity(openid, 111111111, 'group message')
     finally:
         logger.remove(sink_id)
 
     text = sink.getvalue()
     assert f'openid={openid}' in text
-    assert 'vuin=OWNER_QQ' in text
+    assert 'vuin=111111111' in text

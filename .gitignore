@@ -144,3 +144,6 @@ hoshino/modules/pcrjjc2
 
 # 身份采集真实数据不入库；模板见 identity/overrides.tsv.example
 .scratch/nb2-migration/identity/overrides.tsv
+
+# 迁移任务书与 spike 原始数据（含真实 openid，仅本地保留）
+.scratch/

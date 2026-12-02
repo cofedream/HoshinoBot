@@ -12,12 +12,12 @@ import pytest
 from hoshino import claim
 from hoshino.identity import IdentityStore
 
-TARGET = OWNER_TEST_VUIN                 # 未采集超管的旧 vuin（spec §5.2）
+TARGET = 333333333                 # 未采集超管的旧 vuin（spec §5.2）
 OPENID_VOID = 'BEEF00AA000000000000000000000000'
 OPENID_OTHER = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
-OPENID_IMPORTED = 'PINNED_OPENID'
-IMPORTED_VUIN = OWNER_HASH_VUIN          # spec §5.2：该 openid 的算法值
-PINNED_VUIN = OWNER_QQ           # spec §5.2：同一 openid 的 pin 目标
+OPENID_IMPORTED = 'A' * 32
+IMPORTED_VUIN = 222222222          # spec §5.2：该 openid 的算法值
+PINNED_VUIN = 111111111           # spec §5.2：同一 openid 的 pin 目标
 NOW = datetime(2026, 12, 2, 0, 0, tzinfo=timezone.utc)
 
 
@@ -205,13 +205,13 @@ from hoshino.compat.permission import SUPERUSER, has_permission
 from hoshino.identity import IdentityStore
 
 SELF_ID = 4011264549
-TARGET = OWNER_TEST_VUIN
+TARGET = 333333333
 TARGET_EXPIRED = 389797567
 TARGET_BOUND = 389797568
 VOID_OPENID = 'BEEF00AA000000000000000000000000'
 OTHER_OPENID = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
-IMPORTED_OPENID = 'PINNED_OPENID'
-IMPORTED_VUIN = OWNER_HASH_VUIN
+IMPORTED_OPENID = 'A' * 32
+IMPORTED_VUIN = 222222222
 NOW = datetime(2026, 12, 2, 0, 0, tzinfo=timezone.utc)
 
 config.SUPERUSERS = [TARGET]

@@ -62,7 +62,7 @@
    放在仓库外（如 `~/nb2-cutover.env`），窗口内再替换 `.env`；`--check --env-file` 可提前校验。
    预检 `P12` 会检查 `HOSHINO_IDMAP_DB` 已写进 `.env`。
 
-4. **身份侧（已收敛，2026-12-02）**：单超管，`SUPERUSERS=[OWNER_QQ]`、`BLACK_LIST=[]`
+4. **身份侧（已收敛，2026-12-02）**：单超管，`SUPERUSERS=[<owner_qq>]`、`BLACK_LIST=[]`
    已在主 checkout 的 `__bot__.py` 改好并备份；**跳过采集 / overrides / 认领码 / 重键**。
    详见 `docs/nb2-identity-cutover.md` 顶部说明；
    最终 `hoshino/config/__bot__.py` 的 `SUPERUSERS`/名单只含 vuin

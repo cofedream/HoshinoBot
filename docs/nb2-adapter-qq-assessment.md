@@ -18,7 +18,7 @@
 
 > **2026-12-01 复核更正（执行以 `.scratch/nb2-migration/spec.md` 与 `nb2-idmap-gensokyo.md` 为准）**
 >
-> - 身份映射不是 46 条：46 条正向里 **42 条是真 openid**，4 条是数字孤儿（需丢弃）；42 条中 41 条可由算法复现，1 条被锚定为真实 QQ `OWNER_QQ`。
+> - 身份映射不是 46 条：46 条正向里 **42 条是真 openid**，4 条是数字孤儿（需丢弃）；42 条中 41 条可由算法复现，1 条被锚定为真实 QQ `<owner_qq>`。
 > - “openid → int64 哈希映射”**不需要重新实现**：直接导入 Gensokyo 的 `idmap-identity.db`（ADR-0001），kanna/sldao 数据零迁移。
 > - `msgid_ttl_seconds=3600` 只作用于 `latest_*`；`cache` 桶是硬编码 **6 分钟**，别照抄注释。
 > - 工期按 spec 的 **40 人日**执行；本文的 33～55 仅作背景区间。

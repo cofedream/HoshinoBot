@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+PINNED_OPENID = 'A' * 32
+
 from hoshino.identity.importer import (
     DEFAULT_OVERRIDES,
     ApplyReport,
@@ -64,10 +66,8 @@ def test_snapshot_reads_forward_and_reverse_buckets(snapshot):
     assert snapshot.permits == {OPENID_GROUP}
 
 
-def test_default_override_is_documented_pin():
-    assert DEFAULT_OVERRIDES == {
-        'PINNED_OPENID': OWNER_QQ,
-    }
+def test_no_default_override_in_public_repo():
+    assert DEFAULT_OVERRIDES == {}
 
 
 def test_plan_counts_match_fixture(plan):
@@ -158,7 +158,7 @@ def test_apply_writes_identities_reverse_and_group_seed(store, plan):
 def test_apply_writes_default_override_row(store, plan):
     apply_plan(store, plan)
     assert store.get_override(OPENID_PINNED) == 777777777
-    assert store.get_override('PINNED_OPENID') == OWNER_QQ
+    assert store.get_override(PINNED_OPENID) is None
 
 
 def test_apply_is_idempotent(store, plan):
@@ -177,7 +177,7 @@ def test_apply_writes_override_rows_even_for_absent_openid(store):
         overrides={'ABCDEF0123456789ABCDEF0123456789': 123456789},
     )
     report = apply_plan(store, plan)
-    assert report.overrides_written == 2  # 默认 pin + 本次新增
+    assert report.overrides_written == 1  # 只有本次新增（公开仓库不硬编码默认 pin）
     assert store.get_override('ABCDEF0123456789ABCDEF0123456789') == 123456789
     assert report.inserted == 0
 

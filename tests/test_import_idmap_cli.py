@@ -55,11 +55,11 @@ def test_apply_writes_identities_overrides_and_group_seed(tmp_path):
     result = run_cli('--db', FIXTURE, '--target', target, '--apply', '--override', PIN)
     assert result.returncode == 0, result.stderr
     assert '新增 9' in result.stdout
-    assert 'override 2 条' in result.stdout
+    assert 'override 1 条' in result.stdout
     assert '群注册表 +1' in result.stdout
 
     assert query(target, 'SELECT COUNT(*) FROM identities')[0][0] == 9
-    assert query(target, 'SELECT COUNT(*) FROM overrides')[0][0] == 2
+    assert query(target, 'SELECT COUNT(*) FROM overrides')[0][0] == 1
     assert query(target, 'SELECT openid FROM group_registry')[0][0] == (
         'DEADBEEFDEADBEEFDEADBEEFDEADBEEF')
     assert query(target, "SELECT openid FROM identities WHERE vuin = 666000111") == []

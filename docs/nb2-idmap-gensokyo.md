@@ -10,7 +10,7 @@
 | --- | --- |
 | `idmap-identity.db` 的 `ids` bucket | 92 key = 46 正向 + 46 反向【核实】 |
 | 正向条目构成 | 42 条 32 位 hex openid + 4 条数字孤儿【核实】 |
-| 可由算法复现 | 42 条中 41 条；1 条被手工**身份锚定**成 `OWNER_QQ`【核实】 |
+| 可由算法复现 | 42 条中 41 条；1 条被手工**身份锚定**成 `<owner_qq>`【核实】 |
 | `config` bucket | 8 条（6 条 `<vuin>:type` + 2 条 `permit_receive_all_qq_group_messages`）【核实】 |
 | `UserInfo` bucket | 4 条（昵称，可用于切流前认人）【核实】 |
 | `idmap-msg.db` | 独立 bbolt，`cache` 桶硬编码 6 分钟 TTL，无长期数据【核实】 |
@@ -20,13 +20,13 @@
 
 ```
 ids/217140502  -> 207211570
-ids/OWNER_QQ -> 200415875
+ids/<owner_qq> -> 200415875
 ids/326946221  -> 219030737
 ids/496022852  -> 967304041
 ```
 
 它们的 key 是 C2C 用户的 **vuin**，value 是把该数字串再 hash 一次的结果，没有对应 `config`
-条目——是重复身份，不是别名。注意 `OWNER_QQ` 同时是另一条 openid 的锚定值，两者不要混。
+条目——是重复身份，不是别名。注意 `<owner_qq>` 同时是另一条 openid 的锚定值，两者不要混。
 
 ## 2. 算法（`idmap/service.go:323-355`、`idmap/new_service.go:195-209`）
 
@@ -69,7 +69,7 @@ ids/496022852  -> 967304041
 | `hash_id` | `true` | `:49` |
 | `op_userid_type` | `"vuin"` | `:50` |
 | `msgid_ttl_seconds` | `3600` | `:51` |
-| `master_id` | `["OWNER_HASH_VUIN","OWNER_QQ"]` | `:65` |
+| `master_id` | `["<owner_hash_vuin>","<owner_qq>"]` | `:65` |
 | `remove_at` | `false` | `:115` |
 | `convert_other_at` | `false` | `:116` |
 | `string_ob11` | `false` | `:178` |
@@ -98,7 +98,7 @@ Hoshino 的 `bot.send` 从不带 `message_id`，Gensokyo 会用 `latest_by_group
 
 1. 只读复制 `idmap-identity.db` 快照，不直接打开线上文件。
 2. 导入 42 条 openid 映射；剔除 4 条数字孤儿。
-3. 应用 override 表，默认含 `PINNED_OPENID → OWNER_QQ`。
+3. 应用 override 表，默认含 `<pinned_openid> → <owner_qq>`。
 4. 从 `config` 桶 `<vuin>:type` 分类身份：4 条 `group_private` 是 C2C 用户，剩余条目在导入脚本里
    打印确认（`permit_receive_all_qq_group_messages` 有 2 条，推测即 2 个已开全量消息的群）。
 5. 把群身份写入**群注册表**种子，避免冷启动时广播只覆盖“已产生事件”的群。

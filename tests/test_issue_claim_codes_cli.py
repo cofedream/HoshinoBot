@@ -43,13 +43,13 @@ def test_issues_codes_for_a_batch_with_default_seven_day_ttl(tmp_path):
     db = tmp_path / 'identity.sqlite3'
     make_store(db)
 
-    result = run_cli('--db', db, OWNER_TEST_VUIN, BLACKLIST_QQ)
+    result = run_cli('--db', db, 333333333, 444444444)
 
     assert result.returncode == 0, result.stderr
-    assert 'OWNER_TEST_VUIN' in result.stdout
-    assert 'BLACKLIST_QQ' in result.stdout
+    assert '333333333' in result.stdout
+    assert '444444444' in result.stdout
     rows = query(db, 'SELECT * FROM claim_codes ORDER BY target_vuin')
-    assert [row['target_vuin'] for row in rows] == [OWNER_TEST_VUIN, BLACKLIST_QQ]
+    assert [row['target_vuin'] for row in rows] == [333333333, 444444444]
     for row in rows:
         expires = datetime.fromisoformat(row['expires_at'])
         created = datetime.fromisoformat(row['created_at'])
@@ -62,7 +62,7 @@ def test_printed_codes_are_human_readable_and_match_the_database(tmp_path):
     db = tmp_path / 'identity.sqlite3'
     make_store(db)
 
-    result = run_cli('--db', db, OWNER_TEST_VUIN)
+    result = run_cli('--db', db, 333333333)
     assert result.returncode == 0, result.stderr
 
     code = query(db, 'SELECT code FROM claim_codes')[0]['code']
@@ -77,7 +77,7 @@ def test_ttl_days_is_configurable(tmp_path):
     db = tmp_path / 'identity.sqlite3'
     make_store(db)
 
-    result = run_cli('--db', db, '--ttl-days', 1, OWNER_TEST_VUIN)
+    result = run_cli('--db', db, '--ttl-days', 1, 333333333)
     assert result.returncode == 0, result.stderr
     row = query(db, 'SELECT created_at, expires_at FROM claim_codes')[0]
     assert (datetime.fromisoformat(row['expires_at'])
@@ -88,8 +88,8 @@ def test_codes_differ_between_runs(tmp_path):
     db = tmp_path / 'identity.sqlite3'
     make_store(db)
 
-    first = run_cli('--db', db, OWNER_TEST_VUIN)
-    second = run_cli('--db', db, OWNER_TEST_VUIN)
+    first = run_cli('--db', db, 333333333)
+    second = run_cli('--db', db, 333333333)
     assert first.returncode == 0 and second.returncode == 0
     codes = [row['code'] for row in query(db, 'SELECT code FROM claim_codes')]
     assert len(codes) == 2 and len(set(codes)) == 2
@@ -100,13 +100,13 @@ def test_out_writes_a_tsv_for_the_operator(tmp_path):
     out = tmp_path / 'codes.tsv'
     make_store(db)
 
-    result = run_cli('--db', db, '--out', out, OWNER_TEST_VUIN, BLACKLIST_QQ)
+    result = run_cli('--db', db, '--out', out, 333333333, 444444444)
     assert result.returncode == 0, result.stderr
     lines = out.read_text(encoding='utf-8').splitlines()
     assert lines[0].split('\t') == ['vuin', 'code', 'expires_at']
     assert len(lines) == 3
-    assert lines[1].split('\t')[0] == 'OWNER_TEST_VUIN'
-    assert lines[2].split('\t')[0] == 'BLACKLIST_QQ'
+    assert lines[1].split('\t')[0] == '333333333'
+    assert lines[2].split('\t')[0] == '444444444'
     assert any('已写入' in line for line in result.stdout.splitlines())
 
 
@@ -114,7 +114,7 @@ def test_vuins_can_come_from_a_file(tmp_path):
     db = tmp_path / 'identity.sqlite3'
     source = tmp_path / 'vuins.txt'
     make_store(db)
-    source.write_text('# 待发码的超管\nOWNER_TEST_VUIN\nBLACKLIST_QQ\n', encoding='utf-8')
+    source.write_text('# 待发码的超管\n333333333\n444444444\n', encoding='utf-8')
 
     result = run_cli('--db', db, '--file', source)
     assert result.returncode == 0, result.stderr
@@ -124,11 +124,11 @@ def test_vuins_can_come_from_a_file(tmp_path):
 def test_refuses_a_target_that_already_has_an_identity(tmp_path):
     db = tmp_path / 'identity.sqlite3'
     store = IdentityStore(db)
-    store.add_identity('PINNED_OPENID', OWNER_TEST_VUIN,
+    store.add_identity('PINNED_OPENID', 333333333,
                        type='group_private', source='gensokyo')
     store.close()
 
-    result = run_cli('--db', db, OWNER_TEST_VUIN)
+    result = run_cli('--db', db, 333333333)
 
     assert result.returncode == 1
     assert '已有身份' in result.stderr
@@ -138,7 +138,7 @@ def test_refuses_a_target_that_already_has_an_identity(tmp_path):
 def test_missing_identity_database_is_a_clean_error(tmp_path):
     db = tmp_path / 'nope.sqlite3'
 
-    result = run_cli('--db', db, OWNER_TEST_VUIN)
+    result = run_cli('--db', db, 333333333)
 
     assert result.returncode == 1
     assert '身份库' in result.stderr

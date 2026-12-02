@@ -6,12 +6,12 @@
     # 演练：打印每个值的判类与源码行号，不写文件
     python scripts/nb2/rekey_config.py \
         --source /tmp/__bot__.py --db ~/.hoshino/nb2-identity.sqlite3 \
-        --map OWNER_HASH_VUIN=OWNER_QQ
+        --map <owner_hash_vuin>=<owner_qq>
 
     # 写副本（绝不覆盖源文件 / 真实 hoshino/config/__bot__.py）
     python scripts/nb2/rekey_config.py \
         --source /tmp/__bot__.py --db ~/.hoshino/nb2-identity.sqlite3 \
-        --map OWNER_HASH_VUIN=OWNER_QQ --map BLACKLIST_QQ=444444444 \
+        --map <owner_hash_vuin>=<owner_qq> --map <blacklist_qq>=444444444 \
         --out /tmp/__bot__.rekeyed.py --apply
 
 默认是 ``--dry-run``。无法映射的值默认让 ``--apply`` 拒绝写文件（退出码 1）；

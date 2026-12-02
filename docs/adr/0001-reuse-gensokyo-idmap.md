@@ -4,7 +4,7 @@
 主键——这些 int64 是 Gensokyo 用 md5 派生并持久化的 **vuin**。因此 nb2 兼容层不实现新的 ID
 体系，而是把 `idmap-identity.db`（bbolt）**导入** nb2 的持久映射表：已有 42 条 openid 映射原样
 保留，新 openid 用同一算法（md5 → 十进制数字 → 9–18 位 → 右补零 → `ParseInt`）分配，并保留一张
-显式 override 表用于**身份锚定**（线上先例：`BEEF001D… → OWNER_QQ`）。
+显式 override 表用于**身份锚定**（线上先例：`BEEF001D… → <owner_qq>`）。
 
 ## Considered Options
 

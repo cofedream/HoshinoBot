@@ -12,7 +12,9 @@ CODE_INIT_AND_PRINT_SELF_IDS = (
 )
 
 
-def test_init_with_none_driver_registers_qq_adapter(hoshino_module):
+def test_init_with_none_driver_registers_qq_adapter(hoshino_module, monkeypatch):
+    monkeypatch.delenv('HOSHINO_SELF_ID', raising=False)
+    monkeypatch.setattr(hoshino_module.config, 'SELF_ID', None, raising=False)
     import nonebot
     from nonebot.adapters.qq import Adapter
 

@@ -39,7 +39,7 @@ agent 能做的：跑脚本的 dry-run、读只读快照、跑沙箱测试、生
 
 ## 1. 采集超管（人）
 
-配置里的 3 个编号（`OWNER_QQ`、`OWNER_HASH_VUIN`、`OWNER_TEST_VUIN`）可能是同一人的
+配置里的 3 个编号（`<owner_qq>`、`<owner_hash_vuin>`、`<owner_test_vuin>`）可能是同一人的
 不同编号。**请每位超管用真实 QQ 在生产群各发一条普通消息**（全量消息已开），
 不要 @bot、不要私聊旧 bot——全量消息事件才会把 openid 写进 Gensokyo 库。
 
@@ -66,7 +66,7 @@ PY
 
 - 想保留旧身份（kanna 里的 `account.user_id` 等数据）：目标 = 他原来用的编号；
 - 新号/无历史数据：目标 = 该 openid 的算法值（`IdentityStore` 会算）；
-- 黑名单 `BLACKLIST_QQ`（真实 QQ，不在当前 idmap）：等该用户发言后按同样流程 pin；
+- 黑名单 `<blacklist_qq>`（真实 QQ，不在当前 idmap）：等该用户发言后按同样流程 pin；
   实在采不到就**临时从 `BLACK_LIST` 移除**并在切流后补认领码。
 
 把结论写成 `overrides.tsv`（**coffee 写，agent 不碰**）：
@@ -97,13 +97,13 @@ PY
 ## 4. 给采集不到的人发认领码（人）
 
 先确认目标 vuin **还没有身份**（发码脚本会自动拒绝已有身份的目标）。
-一般就是配置里那个旧编号（如 `OWNER_TEST_VUIN`）：
+一般就是配置里那个旧编号（如 `<owner_test_vuin>`）：
 
 ```bash
 /home/coffee/Projects/github/HoshinoBot/.venv-nb2/bin/python \
   scripts/nb2/issue_claim_codes.py \
   --db ~/.hoshino/nb2-identity.sqlite3 \
-  --ttl-days 7 --out /tmp/claim-codes.tsv OWNER_TEST_VUIN BLACKLIST_QQ
+  --ttl-days 7 --out /tmp/claim-codes.tsv <owner_test_vuin> <blacklist_qq>
 ```
 
 - 输出每个 `vuin → 认领码`（形如 `ABCD-EFGH-JKLM`），默认 **7 天**有效；
@@ -126,7 +126,7 @@ cp hoshino/config/__bot__.py /tmp/__bot__.py
 /home/coffee/Projects/github/HoshinoBot/.venv-nb2/bin/python \
   scripts/nb2/rekey_config.py \
   --source /tmp/__bot__.py --db ~/.hoshino/nb2-identity.sqlite3 \
-  --map OWNER_HASH_VUIN=OWNER_QQ \
+  --map <owner_hash_vuin>=<owner_qq> \
   --dry-run
 ```
 
@@ -139,10 +139,10 @@ cp hoshino/config/__bot__.py /tmp/__bot__.py
 | `→ N（映射）` | 真实 QQ 或作废旧值，被 `--map` 换成 vuin | 会改写 |
 | `无法映射` | 不在身份库、没有映射、也没有认领码 | **先解决**：采集/pin、发码，或加 `--map` |
 
-`OWNER_HASH_VUIN` 是 `BEEF001D…` 的算法值；该 openid 已被 pin 到 `OWNER_QQ`，所以
-它必然显示「无法映射」，用 `--map OWNER_HASH_VUIN=OWNER_QQ` 消掉。其他作废旧值同理。
+`<owner_hash_vuin>` 是 `BEEF001D…` 的算法值；该 openid 已被 pin 到 `<owner_qq>`，所以
+它必然显示「无法映射」，用 `--map <owner_hash_vuin>=<owner_qq>` 消掉。其他作废旧值同理。
 
-注意：把真实 QQ 映射到**它自己**（`--map BLACKLIST_QQ=BLACKLIST_QQ`）只有在它已经
+注意：把真实 QQ 映射到**它自己**（`--map <blacklist_qq>=<blacklist_qq>`）只有在它已经
 pin 成 vuin 后才成立；身份库里没有这个 vuin 时，重键仍判「无法映射」并拒绝写
 文件——避免把真实 QQ 原样留在配置里。
 
@@ -152,7 +152,7 @@ pin 成 vuin 后才成立；身份库里没有这个 vuin 时，重键仍判「�
 /home/coffee/Projects/github/HoshinoBot/.venv-nb2/bin/python \
   scripts/nb2/rekey_config.py \
   --source /tmp/__bot__.py --db ~/.hoshino/nb2-identity.sqlite3 \
-  --map OWNER_HASH_VUIN=OWNER_QQ \
+  --map <owner_hash_vuin>=<owner_qq> \
   --out /tmp/__bot__.rekeyed.py --apply
 
 diff -u /tmp/__bot__.py /tmp/__bot__.rekeyed.py
@@ -209,7 +209,7 @@ diff -u /tmp/__bot__.py /tmp/__bot__.rekeyed.py
 
 ## 8. 验收对照（ticket 11）
 
-- [ ] `__bot__.py` 里每个数字都是 vuin（除注释；`OWNER_QQ` 是 pin 目标，本身就是 vuin）
+- [ ] `__bot__.py` 里每个数字都是 vuin（除注释；`<owner_qq>` 是 pin 目标，本身就是 vuin）
       —— 用第 5 步的 `--dry-run` 复核：0 个无法映射、0 个将改写；
 - [ ] 配置里的超管在沙箱或生产验证权限通过 —— 第 6 步 `/ls -f`；
 - [ ] 认领码流程完整演练一次（发码 → 输码 → 权限生效）—— 第 6 步；

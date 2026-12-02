@@ -5,7 +5,7 @@
 
     # 给两个未采集的超管/黑名单用户发码，默认 7 天有效
     python scripts/nb2/issue_claim_codes.py \
-        --db ~/.hoshino/nb2-identity.sqlite3 OWNER_TEST_VUIN BLACKLIST_QQ
+        --db ~/.hoshino/nb2-identity.sqlite3 <owner_test_vuin> <blacklist_qq>
 
     # 从文件读（一行一个 vuin，# 开头是注释），并留一份给管理员私聊用的 TSV
     python scripts/nb2/issue_claim_codes.py --file /tmp/claim-vuins.txt \

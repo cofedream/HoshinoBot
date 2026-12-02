@@ -5,7 +5,7 @@
 1. 把 bbolt 文件复制到临时目录再读（源文件只读，绝不打开、绝不写）。
 2. 解析 `ids` / `config` 两个 bucket。
 3. 剔除 4 条数字孤儿（key 是 C2C 用户的 vuin，value 是其二次 hash，不是 openid）。
-4. 应用 override（**身份锚定**），默认把 `BEEF001D…` 固定到真实 QQ `OWNER_QQ`。
+4. 应用 override（**身份锚定**）：默认没有硬编码；切流时用 `--override OPENID=VUIN` 传入。
 5. 按 `config` 桶的 `<vuin>:type` 写 `type`；`type=group` 的身份写进群注册表种子。
 6. `--dry-run` 只输出计划；`--apply` 落 SQLite。两边共用同一份 `ImportPlan`。
 
@@ -34,10 +34,8 @@ from .store import (
     IdentityStore,
 )
 
-# 线上先例：超管 openid 被手工锚定成真实 QQ 号（`master_id` 里的 OWNER_QQ）。
-DEFAULT_OVERRIDES: dict[str, int] = {
-    'PINNED_OPENID': OWNER_QQ,
-}
+# 不在公开仓库里硬编码任何真实 openid/QQ；切流时通过 --override 传入。
+DEFAULT_OVERRIDES: dict[str, int] = {}
 
 OVERRIDE_NOTE = 'Gensokyo idmap 导入（身份锚定）'
 

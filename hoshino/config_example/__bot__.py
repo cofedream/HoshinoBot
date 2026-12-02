@@ -10,7 +10,7 @@ HOST = '127.0.0.1'          # 本地部署使用此条配置（QQ客户端和bot
 
 DEBUG = False               # 调试模式
 
-BLACK_LIST = [BLACKLIST_QQ]   # 黑名单，权限为 BLACK = -999
+BLACK_LIST = []   # 黑名单，权限为 BLACK = -999
 WHITE_LIST = []             # 白名单，权限为 WHITE = 51
 SUPERUSERS = [10000]        # 填写超级用户的QQ号，可填多个用半角逗号","隔开，权限为 SUPERUSER = 999
 NICKNAME = ''               # 机器人的昵称。呼叫昵称等同于@bot，可用元组配置多个昵称

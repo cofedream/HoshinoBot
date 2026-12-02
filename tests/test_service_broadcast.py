@@ -56,6 +56,7 @@ def clean(monkeypatch):
 async def test_get_enable_groups_only_reads_registry(monkeypatch):
     sv = service.Service('broadcast-registry')
     monkeypatch.setattr(service, '_registered_group_ids', lambda: [GROUP_VUIN])
+    monkeypatch.setattr(hoshino, 'get_self_ids', lambda *a, **k: [])
 
     assert await sv.get_enable_groups() == {GROUP_VUIN: []}
 

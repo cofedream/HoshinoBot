@@ -17,22 +17,22 @@ sys.path.insert(0, str(REPO_ROOT))
 from hoshino import claim  # noqa: E402
 from hoshino.identity import IdentityStore  # noqa: E402
 
-OPENID_PINNED = 'PINNED_OPENID'
+OPENID_PINNED = 'A' * 32
 OPENID_IMPORTED = '11111111111111111111111111111111'
-PINNED_VUIN = OWNER_QQ
+PINNED_VUIN = 111111111
 IMPORTED_VUIN = 888888888
-CLAIM_VUIN = OWNER_TEST_VUIN
-STALE_VUIN = OWNER_HASH_VUIN          # OPENID_PINNED 的算法值（pin 后作废）
-REAL_QQ = BLACKLIST_QQ
+CLAIM_VUIN = 333333333
+STALE_VUIN = 222222222          # OPENID_PINNED 的算法值（pin 后作废）
+REAL_QQ = 666666666
 MAPPED_VUIN = 444444444
 UNMAPPED_VUIN = 555555555
 
 CONFIG_PY = '''"""实例配置副本"""
 PORT = 8080
 
-BLACK_LIST = [BLACKLIST_QQ]   # 黑名单
+BLACK_LIST = [666666666]   # 黑名单
 WHITE_LIST = []
-SUPERUSERS = [OWNER_QQ, OWNER_QQ, OWNER_HASH_VUIN, 888888888, OWNER_TEST_VUIN, 555555555]
+SUPERUSERS = [111111111, 111111111, 222222222, 888888888, 333333333, 555555555]
 MODULES_ON = {'dice'}
 '''
 
@@ -113,8 +113,8 @@ def test_apply_rewrites_mapped_values_and_preserves_other_lines(tmp_path):
 
     assert result.returncode == 0, result.stderr
     text = out.read_text(encoding='utf-8')
-    # OWNER_QQ 出现三次（原本两次 + OWNER_HASH_VUIN 的映射）只保留一次；重复值合并。
-    assert 'SUPERUSERS = [OWNER_QQ, 888888888, OWNER_TEST_VUIN, 555555555]' in text
+    # 111111111 出现三次（原本两次 + 222222222 的映射）只保留一次；重复值合并。
+    assert 'SUPERUSERS = [111111111, 888888888, 333333333, 555555555]' in text
     assert 'BLACK_LIST = [444444444]   # 黑名单' in text
     assert "MODULES_ON = {'dice'}" in text
     assert '"""实例配置副本"""' in text
@@ -153,13 +153,13 @@ def test_already_vuin_and_claim_pending_values_are_kept(tmp_path):
     make_identity_db(db)
     source = write_config(
         tmp_path,
-        'SUPERUSERS = [OWNER_QQ, 888888888, OWNER_TEST_VUIN]\n', name='__bot__.py')
+        'SUPERUSERS = [111111111, 888888888, 333333333]\n', name='__bot__.py')
     out = tmp_path / 'out.py'
 
     result = run_cli('--source', source, '--db', db, '--out', out, '--apply')
     assert result.returncode == 0, result.stderr
     assert out.read_text(encoding='utf-8') == (
-        'SUPERUSERS = [OWNER_QQ, 888888888, OWNER_TEST_VUIN]\n')
+        'SUPERUSERS = [111111111, 888888888, 333333333]\n')
 
 
 def test_source_is_parsed_not_executed(tmp_path):
@@ -168,7 +168,7 @@ def test_source_is_parsed_not_executed(tmp_path):
     marker = tmp_path / 'executed'
     source = write_config(
         tmp_path,
-        'SUPERUSERS = [OWNER_QQ]\n'
+        'SUPERUSERS = [111111111]\n'
         f'open({str(marker)!r}, "w").write("boom")\n',
         name='__bot__.py')
     out = tmp_path / 'out.py'
@@ -248,13 +248,13 @@ def test_multibyte_text_before_the_value_keeps_offsets_right(tmp_path):
     from hoshino import config_rekey
 
     source = tmp_path / '__bot__.py'
-    source.write_text('中文 = 1; SUPERUSERS = [OWNER_QQ]  # 注释\n',
+    source.write_text('中文 = 1; SUPERUSERS = [111111111]  # 注释\n',
                       encoding='utf-8')
     parsed = config_rekey.parse_config(source)
     plan = config_rekey.build_plan(
         parsed,
         reserved=config_rekey.ReservedVuins(),
-        mapping={OWNER_QQ: 999999})
+        mapping={111111111: 999999})
     assert config_rekey.render(plan) == '中文 = 1; SUPERUSERS = [999999]  # 注释\n'
 
 
@@ -278,7 +278,7 @@ def test_nested_assignment_is_a_clean_error(tmp_path):
     make_identity_db(db)
     source = write_config(
         tmp_path,
-        'if True:\n    SUPERUSERS = [OWNER_QQ]\n', name='__bot__.py')
+        'if True:\n    SUPERUSERS = [111111111]\n', name='__bot__.py')
     result = run_cli('--source', source, '--db', db)
     assert result.returncode == 1
     assert '模块顶层' in result.stderr

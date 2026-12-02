@@ -242,7 +242,7 @@ nonebot-plugin-apscheduler==0.5.0
 DRIVER=~fastapi
 HOST=127.0.0.1
 PORT=61028
-SUPERUSERS=["OWNER_QQ", "OWNER_HASH_VUIN", "OWNER_TEST_VUIN"]
+SUPERUSERS=["<owner_qq>", "<owner_hash_vuin>", "<owner_test_vuin>"]
 COMMAND_START=[""]
 ONEBOT_ACCESS_TOKEN=xxx
 # 正向 WS 时才需要；反向 WS 由 NapCat 连 ws://127.0.0.1:61028/onebot/v11/ws
