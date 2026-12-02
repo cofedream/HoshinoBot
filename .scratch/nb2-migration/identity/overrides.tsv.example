@@ -1,2 +1,0 @@
-# openid	<目标 vuin>
-# 复制为 overrides.tsv 后按 docs/nb2-identity-cutover.md §2 逐行填写；真实数据不入库（overrides.tsv 已被 .gitignore）。
