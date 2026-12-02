@@ -95,6 +95,24 @@ def dispatcher(bot):
     return msghandler.MessageDispatcher(bot=bot)
 
 
+# ------------------------------------------------------- 命令前缀
+
+
+@async_test
+async def test_command_matches_bare_and_slash_prefixes(bot, dispatcher, monkeypatch):
+    """QQ 机器人菜单只发 `/命令`；日常也允许裸命令，两种都要命中。"""
+    monkeypatch.setattr(config, 'COMMAND_START', {'', '/'})
+    sv = service.Service('dual-prefix')
+
+    @sv.on_command('ping')
+    async def _(session: CommandSession):
+        await session.send('pong')
+
+    assert await dispatcher.dispatch(bot, make_event('/ping')) is True
+    assert await dispatcher.dispatch(bot, make_event('ping')) is True
+    assert bot.sent == ['pong', 'pong']
+
+
 # ------------------------------------------------------- args_parser 起手
 
 

@@ -23,7 +23,7 @@
 ln -s /home/coffee/Projects/github/kanna_connection_redive_2 \
       hoshino/modules/kanna_connection_redive_2
 
-/home/coffee/Projects/github/HoshinoBot/.venv-nb2/bin/python -m pytest \
+/home/coffee/Projects/github/HoshinoBot/.venv/bin/python -m pytest \
     tests/test_kanna_core.py -q
 ```
 
@@ -45,8 +45,9 @@ ln -s /home/coffee/Projects/github/kanna_connection_redive_2 \
 | 群文件 | `导出原始box` / `会战一键规划` / `竞技场一键规划` / `导出图书馆` | 不可用 | `bot.call_action(action='upload_group_file')` → 用户可见提示 + `FinishedException` 中断；不再发“文件已上传” |
 | 退群 | kanna 无 `quit` / 退群 | — | `退出公会` 是**游戏公会**退会（删 `ClanBattleMember`），不调用 `set_group_leave`；QQ 退群仍由 ticket 13 的 `bot_api` 降级 |
 
-`@on_command` 只在生产实例配置 `COMMAND_START = {''}`（`config_example/__bot__.py`）
-下匹配裸命令；测试显式设置同一配置，避免用 `/绑定账号` 掩盖差异。
+`@on_command` 在生产实例配置 `COMMAND_START = {'', '/'}`（`config_example/__bot__.py`）
+下同时匹配裸命令与 `/命令`（QQ 机器人菜单只发 `/` 开头的指令）；测试显式设置同一配置，
+避免用 `/绑定账号` 掩盖差异。
 
 ## 证据
 

@@ -221,4 +221,7 @@ def test_skip_env_is_honoured_by_init(run_python, tmp_path):
 
 def test_init_keeps_previous_loader_behaviour_with_empty_modules(hoshino_module):
     # 本仓库默认没有实例配置：MODULES_ON 为空时 init 前后的行为不变。
+    # 本机若有实例配置（`hoshino/config/__bot__.py`），该前提不成立。
+    if getattr(hoshino_module.config, 'MODULES_ON', None):
+        pytest.skip('本机存在启用模块的实例配置，默认空配置用例不适用')
     assert getattr(hoshino_module.config, 'MODULES_ON', None) == set()

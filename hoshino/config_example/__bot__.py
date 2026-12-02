@@ -15,7 +15,7 @@ WHITE_LIST = []             # 白名单，权限为 WHITE = 51
 SUPERUSERS = [10000]        # 填写超级用户的QQ号，可填多个用半角逗号","隔开，权限为 SUPERUSER = 999
 NICKNAME = ''               # 机器人的昵称。呼叫昵称等同于@bot，可用元组配置多个昵称
 
-COMMAND_START = {''}        # 命令前缀（空字符串匹配任何消息）
+COMMAND_START = {'', '/'}   # 裸命令 + / 前缀（QQ 机器人菜单只发 / 开头的指令）
 COMMAND_SEP = set()         # 命令分隔符（hoshino不需要该特性，保持为set()即可）
 
 # 发送图片的协议

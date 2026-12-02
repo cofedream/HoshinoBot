@@ -38,7 +38,15 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from hoshino.identity.store import DEFAULT_DB_PATH, IdentityStore  # noqa: E402
+# hoshino.log 的 handler 在 import 时绑到当时的 sys.stdout；先把 sys.stdout
+# 指向 stderr，让 `--json` 的 stdout 只留机器可读的 JSON（config 加载告警等
+# 日志仍会出现在 stderr）。
+_real_stdout = sys.stdout
+sys.stdout = sys.stderr
+try:
+    from hoshino.identity.store import DEFAULT_DB_PATH, IdentityStore  # noqa: E402
+finally:
+    sys.stdout = _real_stdout
 
 DEFAULT_SELF_ID = int(os.environ.get('HOSHINO_SELF_ID', '4011264549'))
 def _default_kanna_db():

@@ -58,8 +58,8 @@ from pathlib import Path
 import hoshino
 from hoshino.compat.nonebot import install_nonebot_shims
 
-# 生产实例配置 `COMMAND_START = {''}`（config_example/__bot__.py）：裸命令可触发。
-hoshino.config.COMMAND_START = {''}
+# 生产实例配置 `COMMAND_START = {'', '/'}`（config_example/__bot__.py）：裸命令与 / 前缀都可触发。
+hoshino.config.COMMAND_START = {'', '/'}
 install_nonebot_shims()
 
 

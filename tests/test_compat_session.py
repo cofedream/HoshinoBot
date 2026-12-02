@@ -65,14 +65,19 @@ class FakeBot:
 
 
 def test_split_command_uses_longest_command_start_and_keeps_raw_arg():
-    assert split_command('/help a b', ['help']) == ('help', 'a b')
-    assert split_command('!help', ['help']) == ('help', '')
-    assert split_command('／帮助 参数', ['帮助']) == ('帮助', '参数')
+    # 显式给前缀，避免依赖本机实例配置的 COMMAND_START。
+    nb1_starts = ['/', '!', '／', '！']
+    assert split_command('/help a b', ['help'], command_starts=nb1_starts) == ('help', 'a b')
+    assert split_command('!help', ['help'], command_starts=nb1_starts) == ('help', '')
+    assert split_command('／帮助 参数', ['帮助'], command_starts=nb1_starts) == ('帮助', '参数')
     # 非命令 / 未知命令
-    assert split_command('help', ['help']) is None
-    assert split_command('/unknown', ['help']) is None
+    assert split_command('help', ['help'], command_starts=nb1_starts) is None
+    assert split_command('/unknown', ['help'], command_starts=nb1_starts) is None
     # 无 COMMAND_START 时允许裸命令
     assert split_command('help x', ['help'], command_starts=['']) == ('help', 'x')
+    # 裸命令与 / 前缀并存：QQ 机器人菜单发 / 开头，日常发裸命令
+    assert split_command('/help x', ['help'], command_starts=['', '/']) == ('help', 'x')
+    assert split_command('help x', ['help'], command_starts=['', '/']) == ('help', 'x')
 
 
 def test_argv_splits_quotes_like_nb1():

@@ -35,12 +35,12 @@
 ln -s /home/coffee/Projects/github/kanna_connection_redive_2 \
       hoshino/modules/kanna_connection_redive_2
 
-/home/coffee/Projects/github/HoshinoBot/.venv-nb2/bin/python -m pytest \
+/home/coffee/Projects/github/HoshinoBot/.venv/bin/python -m pytest \
     tests/test_kanna_startup.py -q
 
 # 全量（pcr-query 用例需要外部仓库）
 HOSHINO_PCR_QUERY_ROOT=/home/coffee/Projects/github/pcr-query \
-/home/coffee/Projects/github/HoshinoBot/.venv-nb2/bin/python -m pytest tests/ -q
+/home/coffee/Projects/github/HoshinoBot/.venv/bin/python -m pytest tests/ -q
 ```
 
 测试全部在**子进程**里跑：`HOME` 指向临时目录、剥离代理变量、不联网、

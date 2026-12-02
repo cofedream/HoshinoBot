@@ -27,7 +27,7 @@ pcr-query 是外部仓库、不 import nonebot，只有 ``bot.finish`` / ``hoshi
 不存在时整份用例 skip；跑法::
 
     HOSHINO_PCR_QUERY_ROOT=/path/to/pcr-query \
-        .venv-nb2/bin/python -m pytest tests/test_pcr_query_compat.py
+        .venv/bin/python -m pytest tests/test_pcr_query_compat.py
 """
 
 import json

@@ -1,8 +1,8 @@
 # nb2 切流手册（ticket 18）
 
 > 执行人：coffee。冻结窗口：**02:00–04:00**，一次完成，不灰度、不双栈。
-> 本文件是给人执行的清单；`scripts/nb2/cutover.py` 只做**预检**、**打印清单**与
-> **临时目录演练**，不会停任何进程、不会写生产配置、不会打 tag。
+> **状态（2026-12-02）**：切流已执行完毕，本文转为执行记录；配套工具
+> `scripts/nb2/cutover.py` 已退役删除，文中相关命令不再可执行。
 > 唯一依据：`.scratch/nb2-migration/spec.md` §8 与本文件；冲突时以 spec 为准。
 
 ## 0. 角色与原则
@@ -27,7 +27,7 @@
    ```bash
    cd /home/coffee/Projects/github/HoshinoBot
    mkdir -p hoshino/modules/kanna_connection_redive_2/resource/data/temp
-   .venv-nb2/bin/python scripts/nb2/cutover.py --check
+   .venv/bin/python scripts/nb2/cutover.py --check
    ```
 
    - 目标：`P01/P04/P05/P06/P07/P10/P11` PASS。
@@ -41,7 +41,7 @@
 2. **演练**（临时目录，不碰生产）：
 
    ```bash
-   .venv-nb2/bin/python scripts/nb2/cutover.py --rehearse
+   .venv/bin/python scripts/nb2/cutover.py --rehearse
    ```
 
    预期 4 步全 PASS，总耗时远小于 1 小时。它会在临时目录造一份假 checkout，
@@ -123,7 +123,7 @@ chmod 600 "$BK/idmap-identity.db"
 git checkout feat/nb2-migration
 git rev-parse --short HEAD                 # 记录到证据
 
-.venv-nb2/bin/python scripts/nb2/import_idmap.py \
+.venv/bin/python scripts/nb2/import_idmap.py \
     --db "$BK/idmap-identity.db" \
     --target ~/.hoshino/nb2-identity.sqlite3 --dry-run
 ```
@@ -140,7 +140,7 @@ git rev-parse --short HEAD                 # 记录到证据
 dry-run 通过后再 apply：
 
 ```bash
-.venv-nb2/bin/python scripts/nb2/import_idmap.py \
+.venv/bin/python scripts/nb2/import_idmap.py \
     --db "$BK/idmap-identity.db" \
     --target ~/.hoshino/nb2-identity.sqlite3 --apply
 
@@ -155,7 +155,7 @@ sqlite3 ~/.hoshino/nb2-identity.sqlite3 \
 - 抽查任一 openid 能反查回 vuin。
 
 ```bash
-.venv-nb2/bin/python scripts/nb2/verify_data.py \
+.venv/bin/python scripts/nb2/verify_data.py \
     --identity-db ~/.hoshino/nb2-identity.sqlite3 \
     --json --out /tmp/nb2-verify-after.json
 ```
@@ -172,8 +172,8 @@ apply 后计数 ≠ 42 + 补采数 → **回滚触发条件 1**，立即执行 �
 cp ~/nb2-cutover.env .env          # 或手工编辑：生产应用 1906062656 + HOSHINO_SELF_ID + HOSHINO_IDMAP_DB
 
 同时确认 `hoshino/config/__bot__.py` 的 `MODULES_ON` 保持 4 个模块（`priconne` 已重新启用，kanna 依赖其 `chara`/`_pcr_data`）。`res.zip` 的 `img/priconne/gadget/` 与 `img/priconne/comic/` 未安装（用户 2026-12-02 决定不获取），抽卡图、竞技场图标、官漫按不可用接受，**不要**放进切流冒烟。
-.venv-nb2/bin/python scripts/nb2/cutover.py --check    # 必须 0 FAIL（P02/P08/P12 应 PASS）
-nohup .venv-nb2/bin/python run.py >> log/nb2.log 2>&1 &
+.venv/bin/python scripts/nb2/cutover.py --check    # 必须 0 FAIL（P02/P08/P12 应 PASS）
+nohup .venv/bin/python run.py >> log/nb2.log 2>&1 &
 tail -f log/nb2.log
 ```
 
@@ -219,7 +219,7 @@ tail -f log/nb2.log
 
 ```bash
 # 1) 停 nb2（1 min）
-pkill -f ".venv-nb2/bin/python run.py"; pgrep -af "run.py"
+pkill -f ".venv/bin/python run.py"; pgrep -af "run.py"
 
 # 2) 切回 main 之前（1 min）
 cd /home/coffee/Projects/github/HoshinoBot
@@ -235,6 +235,7 @@ cmp "$BK/data.db" hoshino/modules/kanna_connection_redive_2/resource/data/data.d
 cmp "$BK/idmap-identity.db" /home/coffee/Applications/Gensokyo/idmap-identity.db
 
 # 4) 起 Gensokyo，再用旧 .venv 启动旧 Hoshino（5 min）
+#    注意：旧 .venv 已于 2026-12-02 删除；回滚前先按 requirements.txt + constraints.txt 重建。
 # 5) 群里发一条 `查公会 事务所`，确认旧 bot 5 分钟内响应（3 min）
 ```
 
@@ -278,30 +279,7 @@ cmp "$BK/idmap-identity.db" /home/coffee/Applications/Gensokyo/idmap-identity.db
 - 冒烟 6 条的时间戳与截图/日志片段。
 - `log/nb2.log` 首 100 行与 24h 内的异常段。
 
-## 11. 工具速查
+身份/配置/认领码侧的预检与验收见 `docs/nb2-identity-cutover.md`。
 
-```bash
-# 打印分步清单（与 §2–§8 对应，含每步验证与失败处置）
-.venv-nb2/bin/python scripts/nb2/cutover.py --list
-
-# 只做预检；FAIL 退出码 1
-.venv-nb2/bin/python scripts/nb2/cutover.py --check
-
-# 临时目录演练：备份 → dry-run → apply → 回滚；不碰生产、不建 tag
-.venv-nb2/bin/python scripts/nb2/cutover.py --rehearse [--workdir DIR] [--keep]
-```
-
-`cutover.py` 的预检项：`P01` 主 checkout/`P02` 分支与 tag/`P03` 工作区/
-`P04` `.venv-nb2`/`P05` 旧 venv/`P06` 未跟踪依赖/`P07` kanna 数据目录与 `temp/`/
-`P08` 生产应用凭证/`P09` NO_PROXY 清洗/`P10` idmap 源/`P11` 身份库目标可写/
-`P12` `.env` 的 `HOSHINO_IDMAP_DB`。
-身份/配置/认领码侧的预检与验收在 `docs/nb2-identity-cutover.md`。
-
-**与票面的差异（有意为之）**
-
-- 票面要求 checklist 落在 `.scratch/nb2-migration/cutover.md`；本仓库的 issue 追踪
-  约定把可执行产物放 `docs/`，结构化步骤在 `cutover.py` 的 `STEPS`，本文是给人读的版本。
-- `--rehearse` 覆盖“备份 → 导入 → 回滚”；**不停进程、不连 QQ、不冒烟**，启动与
-  冒烟必须在真实窗口由人做（见 §5–§6）。
-- 演练使用 `tests/fixtures/idmap-synthetic.bolt`（9 条），因此计数是 9/2/1，
-  不是生产的 42/4/1；生产窗口以 §4 的 42 + 补采数为准。
+> 原 `scripts/nb2/cutover.py`（`--list` / `--check` / `--rehearse`）随切流完成退役并删除；
+> 本文保留为 2026-12-02 的执行记录。

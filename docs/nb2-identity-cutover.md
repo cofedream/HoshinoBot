@@ -38,7 +38,7 @@ agent 能做的：跑脚本的 dry-run、读只读快照、跑沙箱测试、生
    ```
 3. 确认身份库已由 ticket 10 导入（没有就先跑导入器）：
    ```bash
-   /home/coffee/Projects/github/HoshinoBot/.venv-nb2/bin/python \
+   /home/coffee/Projects/github/HoshinoBot/.venv/bin/python \
      scripts/nb2/import_idmap.py --db /tmp/idmap-snapshot.db \
      --target ~/.hoshino/nb2-identity.sqlite3 --dry-run
    ```
@@ -58,7 +58,7 @@ agent 能做的：跑脚本的 dry-run、读只读快照、跑沙箱测试、生
 用只读快照打印 `UserInfo`（`<rawID>:<userID>` → `{"nickname": ...}`）：
 
 ```bash
-/home/coffee/Projects/github/HoshinoBot/.venv-nb2/bin/python - <<'PY'
+/home/coffee/Projects/github/HoshinoBot/.venv/bin/python - <<'PY'
 import json
 from hoshino.identity.bbolt import read_buckets
 
@@ -86,7 +86,7 @@ PY
 对 `overrides.tsv` 的每一行执行一次（可重复、幂等）：
 
 ```bash
-/home/coffee/Projects/github/HoshinoBot/.venv-nb2/bin/python \
+/home/coffee/Projects/github/HoshinoBot/.venv/bin/python \
   scripts/nb2/import_idmap.py --db /tmp/idmap-snapshot.db \
   --target ~/.hoshino/nb2-identity.sqlite3 \
   --override <openid>=<目标vuin> --apply
@@ -106,7 +106,7 @@ PY
 一般就是配置里那个旧编号（如 `<owner_test_vuin>`）：
 
 ```bash
-/home/coffee/Projects/github/HoshinoBot/.venv-nb2/bin/python \
+/home/coffee/Projects/github/HoshinoBot/.venv/bin/python \
   scripts/nb2/issue_claim_codes.py \
   --db ~/.hoshino/nb2-identity.sqlite3 \
   --ttl-days 7 --out /tmp/claim-codes.tsv <owner_test_vuin> <blacklist_qq>
@@ -129,7 +129,7 @@ cp hoshino/config/__bot__.py /tmp/__bot__.py
 干跑，逐行核对判类与行号：
 
 ```bash
-/home/coffee/Projects/github/HoshinoBot/.venv-nb2/bin/python \
+/home/coffee/Projects/github/HoshinoBot/.venv/bin/python \
   scripts/nb2/rekey_config.py \
   --source /tmp/__bot__.py --db ~/.hoshino/nb2-identity.sqlite3 \
   --map <owner_hash_vuin>=<owner_qq> \
@@ -155,7 +155,7 @@ pin 成 vuin 后才成立；身份库里没有这个 vuin 时，重键仍判「�
 写副本：
 
 ```bash
-/home/coffee/Projects/github/HoshinoBot/.venv-nb2/bin/python \
+/home/coffee/Projects/github/HoshinoBot/.venv/bin/python \
   scripts/nb2/rekey_config.py \
   --source /tmp/__bot__.py --db ~/.hoshino/nb2-identity.sqlite3 \
   --map <owner_hash_vuin>=<owner_qq> \
@@ -193,7 +193,7 @@ diff -u /tmp/__bot__.py /tmp/__bot__.rekeyed.py
    - 再用同一张码：应回复「这个认领码已经被使用过了。」；
    - 沙箱预演（agent 可跑）：
      ```bash
-     /home/coffee/Projects/github/HoshinoBot/.venv-nb2/bin/python -m pytest \
+     /home/coffee/Projects/github/HoshinoBot/.venv/bin/python -m pytest \
        tests/test_claim.py -q
      ```
 3. **`self_id`**：确认 `.env` 的 `HOSHINO_SELF_ID=4011264549`，与新 bot 日志

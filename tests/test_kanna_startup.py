@@ -63,7 +63,7 @@ from types import SimpleNamespace
 import hoshino
 from hoshino.compat.nonebot import install_nonebot_shims
 
-hoshino.config.COMMAND_START = {''}
+hoshino.config.COMMAND_START = {'', '/'}
 install_nonebot_shims()
 
 
