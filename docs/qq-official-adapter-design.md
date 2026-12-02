@@ -6,6 +6,16 @@
 > 这是[迁移评估](qqbot-migration-assessment.md)里"路线 A"的落地设计。
 > 设计日期：2026-11-30 ｜ 基线：nonebot 1.8.0 / aiocqhttp 1.4.4 / qq-botpy 1.2.1
 
+> **历史设计，未采用（2026-12-02 注）**
+>
+> 本文是 nb1 时代“进程内嵌 botpy”的路线 A 设计，最终没有落地。实际迁移走的是
+> NoneBot2 + adapter-qq + 兼容层，见 [nb2 评估](nb2-adapter-qq-assessment.md) 与
+> [ADR-0001](adr/0001-reuse-gensokyo-idmap.md)。
+>
+> **§8 的 `_hash_id`（sha256）不要照抄**：现在身份的 int64 是 Gensokyo 的
+> md5 → 数字 → vuin 算法，实现见 `hoshino/identity/vuin.py`，事实来源见
+> [nb2-idmap-gensokyo.md](nb2-idmap-gensokyo.md)。
+
 ---
 
 ## 1. 范围
@@ -377,6 +387,12 @@ Hoshino 一条指令经常产生"文字 + 图"两条消息，所以：
 
 ### 8.1 合成规则
 
+> **未采用**：现行实现不用 sha256 合成 ID。openid → vuin 走 Gensokyo 的
+> `md5 → 只留数字 → 9..18 位 → 右补零 → ParseInt`，冲突重试在
+> `hoshino/identity/store.py`；消息 id 用进程内单调计数 + TTL 映射
+> （`hoshino/compat/event.py` 的 `MessageIdMap`），不落 `ids.json`。
+> 下面保留原始草案，仅作历史记录。
+
 ```python
 def _hash_id(prefix: str, openid: str) -> int:
     h = hashlib.sha256(f"{prefix}:{openid}".encode()).digest()
@@ -388,6 +404,9 @@ def _hash_id(prefix: str, openid: str) -> int:
 - 消息 id：单调计数，起点 `int(time.time() * 1000)`，持久化 `last_message_id`。
 
 ### 8.2 持久化
+
+> **未采用**：现行持久化是 `hoshino/identity/store.py` 的 SQLite 身份表
+> （`HOSHINO_IDMAP_DB`），不是 `~/.hoshino/qq/` 下的 JSON。下表仅作历史记录。
 
 `~/.hoshino/qq/`：
 
