@@ -1,5 +1,8 @@
 # 用 nb2 + adapter-qq 单进程替换 nb1 + OneBot 网关
 
+> **状态（2026-12-02）**：切流已完成，`main` 已经是 nb2；回滚点是迁移前最后一个 tag
+> `pre-nb2-cutover`，不是 `main` + 旧 venv。
+
 目标是**单进程**连 QQ。OneBot 适配器只是协议客户端，仍需 NapCat/Lagrange 登录；官方
 `nonebot-adapter-qq` 是唯一能在进程内直连平台的方案，代价是**能力回退**（无历史消息、无群文件、
 反撤回失效、被动回复 5/50 次等）。因此目标态定为 nb2 + `nonebot-adapter-qq` + Hoshino 兼容层，

@@ -1,7 +1,8 @@
-"""Hoshino 实例配置模板（nb2）。
+"""Hoshino 实例配置入口（nb2）。
 
-部署时把本目录复制为 `hoshino/config/`，再按需改 `__bot__.py`。
-本文件只负责加载默认值与实例配置，真正的逻辑在 `hoshino/config_bridge.py`。
+本文件是代码，不属于本地实例配置：`__bot__.py` 才是（从 config_example 复制，
+已被 .gitignore 忽略）。默认值与 nb1 的 `nonebot.default_config` 等价，见
+`hoshino/config_bridge.py`；`.env` 的 `HOSHINO_SELF_ID` 也在那里汇入。
 """
 
 import importlib

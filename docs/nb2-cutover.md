@@ -2,7 +2,8 @@
 
 > 执行人：coffee。冻结窗口：**02:00–04:00**，一次完成，不灰度、不双栈。
 > **状态（2026-12-02）**：切流已执行完毕，本文转为执行记录；配套工具
-> `scripts/nb2/cutover.py` 已退役删除，文中相关命令不再可执行。
+> `scripts/nb2/cutover.py` 已退役删除，文中相关命令不再可执行。分支
+> `feat/nb2-migration` 已改名 `main`，文中该分支名与 `cutover.py` 命令均属历史。
 > 唯一依据：`.scratch/nb2-migration/spec.md` §8 与本文件；冲突时以 spec 为准。
 
 ## 0. 角色与原则

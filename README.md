@@ -1,14 +1,14 @@
 # HoshinoBot
-[![License](https://img.shields.io/github/license/Ice9Coffee/HoshinoBot)](LICENSE)
+[![License](https://img.shields.io/github/license/cofedream/HoshinoBot)](LICENSE)
 ![Python Version](https://img.shields.io/badge/python-3.10-blue)
-![Nonebot Version](https://img.shields.io/badge/nonebot-1.6.0%2B%2C%202.0.0---blue)
+![NoneBot Version](https://img.shields.io/badge/nonebot-2.5.0-blue)
 
 [![试用/赞助群](https://img.shields.io/badge/试用/赞助-Hoshinoのお茶会-brightgreen)](https://jq.qq.com/?_wv=1027&k=eYGgrL4A)
 [![开发交流群](https://img.shields.io/badge/开发交流-Hoshinoの4番灵装-brightgreen)](https://jq.qq.com/?_wv=1027&k=6zyqKSqT)
 [![防炸群备胎](https://img.shields.io/badge/开发交流-Hoshinoの5番灵装-brightgreen)](https://jq.qq.com/?_wv=1027&k=WYcls71E)
 [![Telegram](https://img.shields.io/badge/Telegram-后花园国际部-blue)](https://t.me/+u2Sv4sS-8CEwZjc1)
 
-A QQ-bot for Princess Connect Re:Dive based on [Nonebot](https://github.com/nonebot/nonebot)
+A QQ-bot for Princess Connect Re:Dive based on [NoneBot2](https://nonebot.dev/)
 
 <details>
   <summary>开发历史</summary>
@@ -16,23 +16,27 @@ A QQ-bot for Princess Connect Re:Dive based on [Nonebot](https://github.com/none
 - 2019.09.20 HoshinoBot诞生
 - ... (待补充)
 - 2020年8月2日0点，CoolQ框架停止维护。HoshinoBot改用gocqhttp作为无头QQ客户端。
+- 2026.12.02 迁移到 NoneBot2 + QQ 官方机器人，改为单进程直连；不再依赖 go-cqhttp 等无头客户端。
 
 </details>
 
 
 ## 简介
 
-**HoshinoBot:** 基于 [nonebot](https://docs.nonebot.dev/) 的开源Q群bot框架。
+**HoshinoBot:** 基于 [NoneBot2](https://nonebot.dev/) 的开源 QQ 群机器人，通过 QQ 官方机器人平台以单进程接入。
 
 
 ## 更新公告
+- 2026.12.02: 迁移到 NoneBot2 + QQ 官方机器人；部署指南已按新架构重写。
 - 2025.09.30: 勝利を信じて！
-- 2025.05.08: **【喜报】** HoshinoBot现已更新[**超详细技术文档**](https://deepwiki.com/Ice9Coffee/HoshinoBot)！配有7*24h客服在线解决您的任何疑问！直达链接：https://deepwiki.com/Ice9Coffee/HoshinoBot 
+- 2025.05.08: **【喜报】** HoshinoBot现已更新[**超详细技术文档**](https://deepwiki.com/Ice9Coffee/HoshinoBot)（该文档对应上游 NoneBot 1 版本，不是本仓库）！配有7*24h客服在线解决您的任何疑问！直达链接：https://deepwiki.com/Ice9Coffee/HoshinoBot
 - 2023.04: 支持Twitter API v2。使用前请按照[指引](https://github.com/Ice9Coffee/HoshinoBot/pull/271#issuecomment-1505584958)升级框架。由于Twitter API政策仍在频繁调整，不保证未来的可用性。感谢贡献者[@othinus001](https://github.com/othinus001)！
 
 ## 功能介绍
 
 HoshinoBot 的功能开发以服务 [公主连结☆Re:Dive](http://priconne-redive.jp) 玩家为核心。
+
+> 当前版本默认只启用 `botmanage`、`priconne` 等少数模块；哪些模块可用、哪些是扩展或未迁移，见部署指南的「模块状态」和「扩展模块」。
 
 <details>
   <summary>主要功能</summary>
@@ -101,7 +105,7 @@ HoshinoBot 的功能繁多，各群可根据自己的需要进行开关控制，
 
 QQ群[![试用/赞助群](https://img.shields.io/badge/试用/赞助-Hoshinoのお茶会-brightgreen)](https://jq.qq.com/?_wv=1027&k=eYGgrL4A)提供了我们部署的bot，提供Hoshino的原生服务。您可以在这里试用bot功能、赞助开发者，赞助者可邀请bot加入自己的群使用。
 
-如果您具备基本的linux与python能力，并拥有一台服务器（轻量级即可），您可以参阅部署指南自行部署。
+如果您具备基本的 Linux 与 Python 能力，并拥有一台服务器（轻量级即可），可以按[部署指南](#部署指南)自行部署；部署前需要先在 QQ 开放平台创建一个机器人应用（AppID / AppSecret）。
 
 
 ## 开源协议及免责声明
@@ -114,195 +118,266 @@ QQ群[![试用/赞助群](https://img.shields.io/badge/试用/赞助-Hoshinoの�
 最终解释权归HoshinoBot开发组所有。
 
 
-
 ## 部署指南
 
-2025.09.30注：
-- 由于无头QQ客户端框架非常短命，本部署指南已过时。
-- HoshinoBot仍可正常工作，请将下文中的go-cqhttp替换为您正在使用的任何支持OneBot v11协议的无头QQ客户端，相关配置请参考相应的文档。
-- 注意区分HoshinoBot侧与无头QQ客户端侧。在反向ws协议中，HoshinoBot侧为服务端，无头QQ客户端为客户端。
-- 善用搜索及deepwiki。
+> 本指南面向**从零部署**：NoneBot2 + QQ 官方机器人，单进程，不需要 go-cqhttp / NapCat 之类的无头客户端，也不需要公网 IP（WebSocket 方式）。
+> 旧版 NoneBot 1 + go-cqhttp 指南已删除；需要查阅时见迁移前最后一个 tag `pre-nb2-cutover`。
 
-<details>
-  <summary>旧版部署指南存档</summary>
+### 0. 准备
 
-**HoshinoBot基于OneBot协议通信，使用[go-cqhttp](https://github.com/Mrs4s/go-cqhttp)或[CQHTTP Mirai](https://github.com/yyuueexxiinngg/cqhttp-mirai)作为无头QQ客户端。**
+| 项 | 要求 |
+| --- | --- |
+| 系统 | Linux（推荐 Debian/Ubuntu）或 Windows 10/11 |
+| Python | 3.10（与 `mise.toml`、`requirements.txt` 一致；3.11+ 未验证） |
+| Git | 任意较新版本 |
+| 账号 | 一个完成实名认证的 QQ 开放平台账号 |
+| 应用 | 一个 QQ 机器人应用，拿到 AppID / AppSecret |
 
-<details>
-  <summary>（点击查看社区提供的部署指南）</summary>
-> CentOS已停止更新，推荐使用Ubuntu 20.04或Debian。
+### 1. 申请并配置 QQ 官方机器人
 
+1. 打开 [QQ 开放平台](https://q.qq.com/)，用已实名的 QQ 登录，创建机器人，记下 **AppID** 和 **AppSecret**。
+2. 在「开发设置」里按控制台要求配置 **IP 白名单**（填这台服务器的出口 IP）；没有固定 IP 时先跳过，以控制台提示为准。
+3. 事件订阅：至少需要群 @ 消息（`c2c_group_at_messages`）和群成员变更（`group_members`）；本指南只使用 **WebSocket** 方式，不需要填回调地址。
+4. 开发期用**沙箱**：把测试群/私聊加到沙箱，群人数一般有上限；功能验收后再提交发布，发布通过后机器人才能加入正式群。
+5. 群主侧（按需）：
+   - 把机器人拉进群；
+   - 要让它收到群内**全部消息**（复读、关键词类），在群设置里打开「机器人接收全部消息」（名称以平台为准）；
+   - 要用预约/提醒等**主动消息**，在群设置里打开「允许机器人主动发消息」。
 
-- 《[使用 Docker 部署 HoshinoBot 与 yobot](https://cn.pcrbot.com/depoly-with-docker/)》作者：[yuudi](https://github.com/yuudi)
+> 平台界面和权限会变，以上只是清单，具体以 [QQ 机器人官方文档](https://bot.q.qq.com/wiki/) 为准。
 
-</details>
+### 2. 拉代码、建虚拟环境、装依赖
 
-本bot功能繁多，部分功能需要静态图片资源和带有认证的api key，恕不能公开。本指南将首先带领您搭建具有**模拟抽卡(纯文字版)**、**会战管理v2**功能的HoshinoBot。其他功能需额外配置，请参考本章**更进一步**的对应小节。适用于日台服的**会战管理v3及v4版本**暂未开源，如有需要请前往[![试用/赞助群](https://img.shields.io/badge/试用/赞助-Hoshinoのお茶会-brightgreen)](https://jq.qq.com/?_wv=1027&k=eYGgrL4A)。
+```bash
+git clone https://github.com/cofedream/HoshinoBot.git
+cd HoshinoBot
+python3.10 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
 
-### 部署步骤
+Windows（PowerShell）：
 
-#### Windows 部署
+```powershell
+git clone https://github.com/cofedream/HoshinoBot.git
+cd HoshinoBot
+py -3.10 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+```
 
-1. 安装下面的软件/工具
-    - Python 3.10：https://www.python.org/downloads/windows/
-    - Git：https://git-scm.com/download/win
-    - Notepad++：https://notepad-plus-plus.org/downloads/
+> 依赖版本已在 `requirements.txt` 中逐个钉死，请在 Python 3.10 下使用。
+> 装依赖报错时先解决报错，不要带着一半依赖启动；下载慢可以换 PyPI 镜像。
+> 没有 `python3.10` 命令时，换成你本机 Python 3.10 解释器的路径。
 
-2. 打开一个合适的文件夹，点击资源管理器左上角的 `文件 -> 打开Windows Powershell`
+下文命令以 Linux 为例，Windows 按这张表替换：
 
-3. 输入以下命令克隆本仓库并安装依赖
+| Linux | Windows |
+| --- | --- |
+| `.venv/bin/python` | `.venv\Scripts\python` |
+| `cp a b` | `Copy-Item a b` |
+| `chmod 600 .env` | 跳过 |
+| `journalctl -u hoshinobot -f` | 任务计划程序 / NSSM 的日志 |
 
-    ```powershell
-    git clone https://github.com/Ice9Coffee/HoshinoBot.git
-    cd HoshinoBot
-    py -3.10 -m pip install -r requirements.txt
-    ```
-    >依赖版本已在 `requirements.txt` 中逐个钉死，请在 Python 3.10 下使用。  
-    >若此处有报错信息，请务必解决，将错误信息复制到百度搜索一般即可找到解决办法。  
-    >
-    >若安装python依赖库时下载速度缓慢，可以尝试使用`py -3.10 -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt`
+### 3. 配置 `.env`
 
-4. 回到资源管理器，进入`hoshino`文件夹，将`config_example`文件夹复制一份，重命名为`config`，然后右键使用Notepad++打开其中的`__bot__.py`，按照其中的注释说明进行编辑。
+```bash
+cp .env.example .env
+chmod 600 .env          # Windows 可跳过
+```
 
-    > 如果您不清楚某项设置的作用，请保持默认。
+编辑 `.env`：
 
-5. 回到powershell，输入以下命令，启动 HoshinoBot
+```dotenv
+DRIVER=~httpx+~websockets
+QQ_BOTS='[{"id":"<APP_ID>","secret":"<APP_SECRET>","intent":{"c2c_group_at_messages":true,"group_members":true},"use_websocket":true}]'
 
-    ```powershell
-    py -3.10 run.py
-    ```
+# 可选：需要固定 bot 自身标识时才填，例如沿用旧数据里的 bot uin
+# HOSHINO_SELF_ID=<BOT_UIN>
 
-    > 若能看到日志`INFO: Running on 127.0.0.1:8080`，说明HoshinoBot启动成功。您可以忽略启动时的WARNING信息。如果出现ERROR，说明部分功能可能加载失败。
+HOSHINO_IDMAP_DB=~/.hoshino/nb2-identity.sqlite3
+```
 
-    至此，HoshinoBot的“大脑”已部署成功。接下来我们需要部署无头qq客户端，作为HoshinoBot的“口”和“耳”，收发消息。
+- `QQ_BOTS` 的 `id` / `secret` 就是上一步的 AppID / AppSecret；**不要**把 `.env` 提交到 git 或发到群里。
+- `HOSHINO_SELF_ID` 可以不填：不填时用平台上报的 AppID。只有当你要沿用旧数据（例如 kanna 的 `bot_id`）时才填成固定的 bot uin。
+- `HOSHINO_IDMAP_DB` 是身份库路径，下一步会创建；启动时如果它没设置或文件不存在，进程会直接拒绝启动。
 
-6. 下载 go-cqhttp 至合适的文件夹
+### 4. 初始化身份库
 
-    - github 发布页：https://github.com/Mrs4s/go-cqhttp/releases
+官方平台不给 QQ 号，只给每个用户/群一个 `openid`。HoshinoBot 会把 `openid` 映射成一个稳定的虚拟 QQ 号（**vuin**），配置、数据库和插件只看到 vuin。
 
-    > 您需要根据自己的机器架构选择版本，Windows一般为x86/64架构，通常选择[go-cqhttp_windows_386.exe](https://github.com/Mrs4s/go-cqhttp/releases/download/v1.0.0-rc1/go-cqhttp_windows_386.exe)
+首次部署建一个空库即可：
 
-7. 在同文件夹内创建一个文本文件，重命名为`config.yml`，将以下内容写入文件：
+```bash
+.venv/bin/python scripts/nb2/init_identity.py
+```
 
-    ```yaml
-    account:
-      uin: 你的机器人QQ号
-      password: '' # 密码为空时使用扫码登录
-      encrypt: false  # 是否开启密码加密
-    heartbeat:
-      interval: 5
-    default-middlewares: &default
-      access-token: ''
-    database:
-      leveldb:
-        enable: true
-    servers:
-      - ws-reverse:
-          universal: ws://127.0.0.1:8080/ws/
-          reconnect-interval: 5000
-          middlewares:
-            <<: *default
-    ```
+预期输出类似：
 
-    > 你需要在资源管理器上方菜单 -> 查看 -> 显示/隐藏 中勾选"文件扩展名"，以修改文件的后缀名。
-    
-    将其中的“你的机器人QQ号”替换为实际的QQ号，通常为8~11位纯数字。密码留空使用扫码登录，你也可以将密码写入配置文件，此时请妥善保存您的配置文件，不要泄露给其他人。
-    
-    > 关于go-cqhttp的配置，你可以在[这里](https://docs.go-cqhttp.org/guide/config.html#%E9%85%8D%E7%BD%AE%E4%BF%A1%E6%81%AF)找到更多说明。
+```
+已创建空身份库：/home/<you>/.hoshino/nb2-identity.sqlite3
+```
 
-8. 启动go-cqhttp，按照提示登录。
+脚本默认读 `.env` 里的 `HOSHINO_IDMAP_DB`（读不到就用 `~/.hoshino/nb2-identity.sqlite3`）；如果文件已存在，它会拒绝覆盖——迁移旧数据请改用 `scripts/nb2/import_idmap.py`。
 
-    登陆成功后，私聊机器人发送`在？`，若机器人有回复，恭喜您，您已经成功搭建起HoshinoBot了！
+> 空库不需要手动填任何数据：第一条消息到达时会自动分配 vuin，群也会在第一次收到群消息时进入群注册表。
 
-    之后您可以尝试在群内发送`!帮助`以查看会战管理的相关说明，发送`help`查看其他一般功能的相关说明，发送`pcr速查`查看常用网址等。
-    
-    注意，此时您的机器人功能还不完全，部分功能可能无法正常工作。若希望您的机器人可以发送图片，或使用其他进阶功能，请参考本章**更进一步**的对应小节。
+### 5. 复制并编辑实例配置
 
+```bash
+cp hoshino/config_example/*.py hoshino/config/
+```
 
+> 如果 `hoshino/config/__bot__.py` 已经存在（升级/重装），不要直接覆盖：先备份，再按需合并。
 
-#### Linux 部署
+然后编辑 `hoshino/config/__bot__.py`：
 
-> CentOS已停止更新，推荐使用Ubuntu 20.04或Debian。
+- `SUPERUSERS`：先保留占位 `[10000]`，按第 7 步换成你的 vuin；**这里的数字都是 vuin，不是 QQ 号**。
+- `BLACK_LIST` / `WHITE_LIST`：同样填 vuin。
+- `MODULES_ON`：默认启用 `botmanage`、`dice`、`groupmaster`、`pcrclanbattle`、`priconne`。其中 `pcrclanbattle` 和 `groupmaster/anti_abuse.py` 在当前适配下会加载失败（见第 6 步），不影响其它功能；不需要会战管理就把 `pcrclanbattle` 注释掉。
+- `RES_DIR`：默认 `./res/`，没有图片资源也能跑，只是图片类功能会降级。
+- `DEBUG`：生产环境保持 `False`。
 
-1. 安装 Python 3.10
+> 不要移动/重命名整个 `config_example` 目录；`hoshino/config/__init__.py` 已经在仓库里，复制 `.py` 即可。
 
-    ```bash
-    # Ubuntu or Debian（若源里没有 3.10，请使用 deadsnakes PPA）
-    sudo apt install python3.10 python3.10-venv
-    ```
+### 6. 启动
 
-2. 克隆本仓库并安装依赖包
-    ```bash
-    git clone https://github.com/Ice9Coffee/HoshinoBot.git
-    cd HoshinoBot
-    python3.10 -m pip install -r requirements.txt
-    ```
+```bash
+.venv/bin/python run.py
+```
 
-3. 编辑配置文件
-    ```bash
-    mv hoshino/config_example hoshino/config
-    nano hoshino/config/__bot__.py
-    ```
-    > 配置文件内有相应注释，请根据您的实际配置填写，HoshinoBot仅支持反向ws通信
-    >
-    > 您也可以使用`vim`编辑器，若您从未使用过，我推荐您使用 `nano` : )
+启动成功的标志：
 
-4. 运行HoshinoBot
-    ```bash
-    python3.10 run.py
-    ```
+- 日志出现 `nb2 initialized: driver=CombinedDriver`；
+- 日志出现 `bot connected: self_id=...`，并且 nonebot 打印 WebSocket 已连接；
+- 群里 @ 机器人发 `help` 有回复。
 
-    > 你需要在tmux或screen中运行。
+默认配置下还会看到几类**预期内**的 ERROR（不影响启动）：
 
-5. 下载 go-cqhttp 至合适的文件夹
+- `pcrclanbattle`：`ModuleNotFoundError: matplotlib`（后续还会撞上 NoneBot 1 的 `nonebot.NoneBot` / `Context_T`）；
+- `groupmaster/anti_abuse.py`：`ImportError: cannot import name '_check_calling_me_nickname'`；
+- `priconne`：没有 `res/` 时会报「缺少图片资源」，装好资源包后消失，纯文字功能仍可用。
 
-    - github 发布页：https://github.com/Mrs4s/go-cqhttp/releases
+> 前两条是当前适配的已知缺口，不要靠补装 matplotlib 解决；不需要会战管理就把 `pcrclanbattle` 注释掉。
 
-    > 您需要根据自己的机器架构选择版本，一般x86/64的Linux选择[go-cqhttp_linux_386.tar.gz](https://github.com/Mrs4s/go-cqhttp/releases/download/v1.0.0-rc1/go-cqhttp_linux_386.tar.gz)
+其它 ERROR（尤其是 `HOSHINO_IDMAP_DB`、`QQ_BOTS`、`InvalidURL` / `Unknown scheme for proxy`）要当成故障处理。
 
-6. 解压后，在`go-cqhttp`的同目录下创建配置文件`config.yml`，将以下内容写入文件：
+后台运行（Linux，systemd）：
 
-    ```yaml
-    account:
-      uin: 你的机器人QQ号
-      password: '' # 密码为空时使用扫码登录
-      encrypt: false  # 是否开启密码加密
-    heartbeat:
-      interval: 5
-    default-middlewares: &default
-      access-token: ''
-    database:
-      leveldb:
-        enable: true
-    servers:
-      - ws-reverse:
-          universal: ws://127.0.0.1:8080/ws/
-          reconnect-interval: 5000
-          middlewares:
-            <<: *default
-    ```
+```ini
+# /etc/systemd/system/hoshinobot.service
+[Unit]
+Description=HoshinoBot (NoneBot2)
+After=network-online.target
 
-    将其中的“你的机器人QQ号”替换为实际的QQ号，通常为8~11位纯数字。密码留空使用扫码登录，你也可以将密码写入配置文件，此时请妥善保存您的配置文件，不要泄露给其他人。
+[Service]
+Type=simple
+User=<you>
+WorkingDirectory=/home/<you>/HoshinoBot
+ExecStart=/home/<you>/HoshinoBot/.venv/bin/python run.py
+Restart=on-failure
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
 
-    > 关于go-cqhttp的配置，你可以在[这里](https://docs.go-cqhttp.org/guide/config.html#%E9%85%8D%E7%BD%AE%E4%BF%A1%E6%81%AF)找到更多说明。
+[Install]
+WantedBy=multi-user.target
+```
 
-7. 运行`go-cqhttp`，按照提示登录。
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now hoshinobot
+journalctl -u hoshinobot -f
+```
 
-    登陆成功后，私聊机器人发送`在？`，若机器人有回复，恭喜您！您已经成功搭建起HoshinoBot了。之后您可以尝试在群内发送`!帮助`以查看会战管理的相关说明，发送`help`查看其他一般功能的相关说明，发送`pcr速查`查看常用网址等。
+Windows 可以用「任务计划程序」或 NSSM 把 `run.py` 注册成开机启动；不要直接关掉终端。
 
-    注意，此时您的机器人功能还不完全，部分功能可能无法正常工作。若希望您的机器人可以发送图片，或使用其他进阶功能，请参考本章**更进一步**的对应小节。
+### 7. 设置第一位超管
 
-### 更进一步
+1. 保持 `SUPERUSERS = [10000]` 启动，在群里 @ 机器人随便发一句话（私聊也可以，但要你先发起会话）。
+2. 日志会出现类似：
 
-现在，机器人已经可以使用`会战管理`、`模拟抽卡(纯文字版)`等基本功能了。但还无法使用`竞技场查询`、`番剧订阅`、`推特转发`等功能。这是因为，这些功能需要对应的静态图片资源以及相应的api key。相应资源获取有难有易，您可以根据自己的需要去获取。
+   ```
+   hoshino | openid=<你的 openid> vuin=<你的 vuin> event ...
+   ```
 
-下面将会分别介绍资源与api key的获取方法：
+3. 把 `hoshino/config/__bot__.py` 的 `SUPERUSERS` 改成这个 **vuin**，重启。
+4. 在群里 @ 机器人发 `/ls -b`，返回 bot 数量就说明超管生效。
 
+> 之后要加超管/黑名单，同样让对方发一条消息、从日志抄 vuin 填进去即可。不要把真实 QQ 号写进这些名单——这里只认 vuin。
 
+### 8. 冒烟
+
+在一到两个群里按顺序发：
+
+| 命令 | 期望 |
+| --- | --- |
+| `@bot help` | 帮助菜单 |
+| `@bot /ls -b` | bot 数量（超管） |
+| `@bot 单抽` | 单抽结果（缺图片资源时只剩文字） |
+| 私聊 `help` | 被动回复一条 |
+
+同时检查日志：
+
+- 出现 `openid=… vuin=…`：身份映射在工作；
+- 同一条命令只执行一次：没有重复推送；
+- 没有 `HOSHINO_IDMAP_DB` / `QQ_BOTS` / 代理相关 traceback。
+
+没反应时按顺序查：是不是没 @；群有没有开「接收全部消息」；是否触发了被动回复配额（每条消息 5 次，管理员 50 次，60 分钟窗口）；日志里有没有事件。
+
+### 9. 扩展模块：kanna / pcr-query
+
+这两个模块不在本仓库里，需要单独 clone 到 `hoshino/modules/`：
+
+```bash
+cd hoshino/modules
+git clone https://github.com/cofedream/kanna_connection_redive_2
+git clone https://github.com/cofedream/pcr-query
+
+# kanna 的前置（放着即可，不要写进 MODULES_ON）
+git clone https://github.com/SonderXiaoming/multicq_send
+git clone https://github.com/SonderXiaoming/convert2img
+```
+
+然后在 `hoshino/config/__bot__.py` 的 `MODULES_ON` 里加上：
+
+```python
+'kanna_connection_redive_2',
+'pcr-query',
+```
+
+- `pcr-query`：先复制 `config.json.example` 为 `config.json` 并填 `SESSDATA`，首次用超管发 `刷新公会总表`；它和 `pcrjjc2` 都注册 `查公会`，不要同时启用。
+- `kanna`：需要绑定游戏账号后才能用出刀/合刀/BOX；`multicq_send`、`convert2img` 只作为依赖存在，不要加入 `MODULES_ON`。
+- 这两个模块会用到主动消息/私聊，群主侧要按第 1 步打开对应开关。
+
+### 10. 官方平台限制（必读）
+
+| 限制 | 影响 |
+| --- | --- |
+| 群里默认只收 @ 消息 | 不加 @ 的命令不会触发；需要全量消息时让群主在群设置里开启 |
+| 私聊只能被动回复 | 用户先说话才能回；主动私聊基本不可用 |
+| 被动回复配额 | 同一条消息最多回 5 次（bot 是管理员时 50 次），60 分钟窗口；长输出要分片 |
+| 主动消息要逐群开关 | 预约/提醒/推送依赖群主开启，且受 qpm 与每日上限约束 |
+| 没有历史消息、群文件、好友/群列表 | 依赖这些的旧功能不可用或降级 |
+| 群注册表 | 广播/定时任务只对“已经发过消息、进过注册表”的群生效 |
+| 撤回/禁言/踢人等管理 API 受限 | 部分群管功能会失效或只能操作 bot 自己发的消息 |
+
+### 11. 模块状态
+
+| 状态 | 模块 |
+| --- | --- |
+| 默认启用、有测试 | `botmanage`、`priconne` |
+| 默认启用、部分可用 | `dice`、`groupmaster`（`anti_abuse.py` 加载失败） |
+| 默认启用、当前不可用 | `pcrclanbattle`（缺 matplotlib / NoneBot 1 API，加载失败，不影响启动） |
+| 扩展（仓库外） | `kanna_connection_redive_2`、`pcr-query`（按第 9 步安装） |
+| 未随当前启用集验证 | `kancolle`、`setu`、`translate`、`twitter`、`twitter-v2`、`mikan`、`hourcall`、`picfinder`、`deepchat`、`flac` 等 |
+
+> 状态表按 `hoshino/modules/` 与测试覆盖整理；“未验证”不等于永久不可用，但默认不开，出了问题也不在部署指南的保证范围内。
+
+### 12. 更进一步：资源与 key
+
+本bot功能繁多，部分功能需要静态图片资源和带有认证的api key，恕不能公开。下面只列当前启用集相关的部分。
 
 #### 静态图片资源
 
-您可能希望看到更为精致的图片版结果，若希望机器人能够发送图片，需要准备静态图片资源，其中包括：
+如果您希望看到更为精致的图片版结果，需要准备静态图片资源，其中包括：
 
 - 公主连接官方四格漫画
 - 公主连接每月rank推荐表
@@ -310,9 +385,9 @@ QQ群[![试用/赞助群](https://img.shields.io/badge/试用/赞助-Hoshinoの�
 - setu库
 - [是谁呼叫舰队](http://fleet.diablohu.com/)舰娘&装备页面截图
 
-等资源。自行收集可能较为困难，所以我们准备了一个较为精简的资源包以及下载脚本，可以满足公主连接相关功能的日常使用。如果需要，请加入QQ群 **Hoshino的后花园** 761100284，下载群文件中的`res.zip`。
+等资源。自行收集可能较为困难，所以我们准备了一个较为精简的资源包以及下载脚本，可以满足公主连接相关功能的日常使用。如果需要，请加入QQ群 **Hoshino的后花园** 761100284，下载群文件中的`res.zip`，解压到仓库根目录的 `res/`。
 
-
+> 资源包不是启动必需；没有它时图片类功能会报缺少资源或降级为纯文字。
 
 #### pcrdfans授权key
 
@@ -325,54 +400,22 @@ class arena:
     AUTH_KEY = "your_key"
 ```
 
+#### 未随当前适配验证的模块（仅供参考）
 
+<details>
+<summary>mikan / hourcall / twitter</summary>
 
-#### 蜜柑番剧 RSS Token
-
-> 请先在`hoshino/config/__bot__.py`的`MODULES_ON`中取消`mikan`的注释  
-> 本功能默认关闭，在群内发送 "启用 bangumi" 即可开启
-
-番剧订阅数据来自[蜜柑计划 - Mikan Project](https://mikanani.me/)，您可以注册一个账号，添加订阅的番剧，之后点击Mikan首页的RSS订阅，复制类似于下面的url地址：
-
-```
-https://mikanani.me/RSS/MyBangumi?token=abcdfegABCFEFG%2b123%3d%3d
-```
-
-保留其中的`token`参数，在文件`hoshino/config/mikan.py`中填写您的token：
+**蜜柑番剧 RSS Token**：注册 [蜜柑计划](https://mikanani.me/)，添加订阅后复制 RSS 里的 `token`，填到 `hoshino/config/mikan.py` 的 `MIKAN_TOKEN`：
 
 ```python
 MIKAN_TOKEN = "abcdfegABCFEFG+123=="
 ```
 
-注意：`token`中可能含有url转义，您需要将`%2b`替换为`+`，将`%2f`替换为`/`，将`%3d`替换为`=`。
+`token` 里可能有 URL 转义：`%2b` 换成 `+`、`%2f` 换成 `/`、`%3d` 换成 `=`。启用 `mikan` 模块后，推送依赖群主开启主动消息。
 
+**时报文本**：在 `hoshino/config/hourcall.py` 填文本，`HOUR_CALLS_ON` 决定日替顺序；`hourcall` 默认关闭，定时推送依赖主动消息。
 
-
-#### 时报文本
-
-> 请先在`hoshino/config/__bot__.py`的`MODULES_ON`中取消`hourcall`的注释  
-> 本功能默认关闭，在群内发送 "启用 hourcall" 即可开启
-
-报时功能使用/魔改了艦これ中各个艦娘的报时语音，您可以在[舰娘百科](https://zh.kcwiki.org/wiki/舰娘百科)或[艦これ 攻略 Wiki](https://wikiwiki.jp/kancolle/)找到相应的文本/翻译，当然您也可以自行编写台词。在此，我们向原台词作者[田中](https://nga.178.com/read.php?tid=9143913)[谦介](https://nga.178.com/read.php?tid=14045507)先生和他杰出的游戏作品表达诚挚的感谢！
-
-若您已获取时报文本，在文件`hoshino/config/hourcall.py`中填写您的文本。
-
-您可以编入多组报时文本，机器人会按`HOUR_CALLS_ON`中定义的顺序循环日替。
-
-
-
-#### 推特转发
-
-推特转发功能需要推特开发者账号，具体申请方法请自行[Google](http://google.com)。注：现在推特官方大概率拒绝来自中国大陆的新申请，自备海外手机号及大学邮箱可能会帮到您。
-
-若您已有推特开发者账号，在文件`hoshino/config/twitter.py`中填写您的key：
-
-```python
-consumer_key = "your_consumer_key",
-consumer_secret = "your_consumer_secret",
-access_token_key = "your_access_token_key",
-access_token_secret = "your_access_token_secret"
-```
+**推特转发**：在 `hoshino/config/twitter.py` 填 key；`twitter` / `twitter-v2` 未随当前适配验证，可能因平台或 API 变化不可用。
 
 </details>
 
@@ -383,4 +426,3 @@ access_token_secret = "your_access_token_secret"
 **公主连结Re: Dive Fan Club - 硬核的竞技场数据分析站**: https://pcrdfans.com/
 
 **yobot**: https://yobot.win/
-
