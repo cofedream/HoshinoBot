@@ -14,7 +14,8 @@ nonebot-adapter-qq==1.7.4
 nonebot-plugin-apscheduler==0.5.0
 
 # driver（~httpx+~websockets）与配置桥的直接依赖
-httpx==0.29.0
+# 带 socks 支持：交互 shell 常见 ALL_PROXY=socks5://…，需要 socksio
+httpx[socks]==0.29.0
 websockets==16.1.1
 python-dotenv==1.2.4
 loguru==0.8.0
