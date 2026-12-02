@@ -465,8 +465,23 @@ def register() -> None:
 
 
 async def _dispatch_adapter(adapter_bot, adapter_event, handler) -> None:
+    # adapter-qq 的事件没有 self_id 字段；不把 bot 的 self_id 传进去，
+    # 所有事件都会在归一化时抛“无法确定 self_id”。配置优先，其次 adapter 上报值。
+    self_id = None
     try:
-        event = from_adapter_event(adapter_event)
+        from hoshino import config as hoshino_config
+
+        if hoshino_config.SELF_ID is not None:
+            self_id = int(hoshino_config.SELF_ID)
+        else:
+            raw_self_id = getattr(adapter_bot, 'self_id', None)
+            if raw_self_id is not None and str(raw_self_id).lstrip('-').isdigit():
+                self_id = int(raw_self_id)
+    except Exception:
+        self_id = None
+
+    try:
+        event = from_adapter_event(adapter_event, self_id=self_id)
     except Exception as exc:
         logger.error(f'事件归一化失败：{exc!r}')
         logger.exception(exc)
