@@ -192,10 +192,10 @@ tail -f log/nb2.log
 
 | # | 群 | 命令 | 期望 | 通过判据 |
 | --- | --- | --- | --- | --- |
-| 1 | 群 A | `十连` | 抽卡结果（图片，或文本+图片） | 有结果、只执行一次 |
+| 1 | 群 A | `查公会 事务所` | 公会查询结果 | 有结果、只执行一次 |
 | 2 | 群 A | `查公会` | 公会战/公会信息 | 有结果、只执行一次 |
 | 3 | 群 A | `合刀` | 刀表/预约提示 | 有结果、只执行一次 |
-| 4 | 群 B | `十连` | 同上 | 有结果、只执行一次 |
+| 4 | 群 B | `查公会 事务所` + `合刀 40000` | 查询与合刀结果 | 有结果、只执行一次 |
 | 5 | 群 B | `查公会` | 同上 | 有结果、只执行一次 |
 | 6 | 群 B | `合刀` | 同上 | 有结果、只执行一次 |
 
@@ -232,10 +232,10 @@ cmp "$BK/data.db" hoshino/modules/kanna_connection_redive_2/resource/data/data.d
 cmp "$BK/idmap-identity.db" /home/coffee/Applications/Gensokyo/idmap-identity.db
 
 # 4) 起 Gensokyo，再用旧 .venv 启动旧 Hoshino（5 min）
-# 5) 群里发一条 `十连`，确认旧 bot 5 分钟内响应（3 min）
+# 5) 群里发一条 `查公会 事务所`，确认旧 bot 5 分钟内响应（3 min）
 ```
 
-**验证**：旧 bot 5 分钟内在群里响应 `十连`；`pgrep -af gensokyo` 有进程；
+**验证**：旧 bot 5 分钟内在群里响应 `查公会`；`pgrep -af gensokyo` 有进程；
 `ss -ltnp | grep 61028` 有监听；从“决定回滚”到旧 bot 上线 ≤15 分钟。
 
 **失败处置**：备份恢复失败 → 用 `git checkout pre-nb2-cutover` 重拉代码；
