@@ -170,7 +170,7 @@ apply 后计数 ≠ 42 + 补采数 → **回滚触发条件 1**，立即执行 �
 ```bash
 cp ~/nb2-cutover.env .env          # 或手工编辑：生产应用 1906062656 + HOSHINO_SELF_ID + HOSHINO_IDMAP_DB
 
-同时确认 `hoshino/config/__bot__.py` 的 `MODULES_ON` 已去掉 `priconne`（2026-12-02 决策），只保留 `botmanage`、`pcr-query`、`kanna_connection_redive_2`。**不要删除 `hoshino/modules/priconne/` 目录**：kanna 依赖它的 `chara` 与 `_pcr_data`，只是不再加载它的命令。
+同时确认 `hoshino/config/__bot__.py` 的 `MODULES_ON` 保持 4 个模块（`priconne` 已重新启用，kanna 依赖其 `chara`/`_pcr_data`）。切流前补 `res.zip` 的 `img/priconne/gadget/` 与 `img/priconne/comic/`，否则抽卡图、竞技场图标、官漫会失败。
 .venv-nb2/bin/python scripts/nb2/cutover.py --check    # 必须 0 FAIL（P02/P08/P12 应 PASS）
 nohup .venv-nb2/bin/python run.py >> log/nb2.log 2>&1 &
 tail -f log/nb2.log
