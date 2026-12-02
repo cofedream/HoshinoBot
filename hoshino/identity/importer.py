@@ -25,8 +25,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .algorithm import IdAlgorithm, ensure_algorithm
 from .bbolt import BboltError, read_buckets
-from .vuin import derive_vuin
 from .store import (
     SOURCE_IMPORTED,
     SOURCE_OVERRIDE,
@@ -185,8 +185,19 @@ def _decode(raw: bytes, label: str, source: str) -> str:
 # ---------------------------------------------------------------------- 计划
 
 
-def build_plan(snapshot: Snapshot, overrides: dict[str, int] | None = None) -> ImportPlan:
-    """把快照事实折成导入计划；不接触目标库。"""
+def _produces(algorithm: IdAlgorithm, openid: str, vuin: int) -> bool:
+    """快照值是否在该算法的候选序列内（pin 不参与）。"""
+    return any(candidate == vuin for candidate in algorithm.candidates(openid))
+
+
+def build_plan(snapshot: Snapshot, overrides: dict[str, int] | None = None, *,
+               algorithm: IdAlgorithm | None = None) -> ImportPlan:
+    """把快照事实折成导入计划；不接触目标库。
+
+    `algorithm` 缺省是 Gensokyo md5，与 `IdentityStore` 用的是同一套接缝；
+    快照值只做“是否在候选序列内”的漂移检查，落库仍以快照为准。
+    """
+    algorithm = ensure_algorithm(algorithm)
     merged_overrides = {**DEFAULT_OVERRIDES, **(overrides or {})}
 
     dropped: list[tuple[str, int]] = []
@@ -237,14 +248,14 @@ def build_plan(snapshot: Snapshot, overrides: dict[str, int] | None = None) -> I
     for item in valid:
         type_counts[item.type or TYPE_UNKNOWN_LABEL] += 1
 
-    # 用同一算法复算快照值：pin 之外必须逐条一致，否则说明算法漂移。
+    # 用同一算法复算快照值：pin 之外必须落在候选序列内，否则说明算法漂移。
     algorithm_checked = 0
     algorithm_mismatch: list[str] = []
     for item in valid:
         if item.pinned:
             continue
         algorithm_checked += 1
-        if derive_vuin(item.openid) != forward[item.openid]:
+        if not _produces(algorithm, item.openid, forward[item.openid]):
             algorithm_mismatch.append(item.openid)
 
     unmatched_types = sorted(
@@ -294,7 +305,8 @@ def format_plan(plan: ImportPlan) -> str:
         lines.append(f'反向校验告警: {len(plan.reverse_mismatch)} 条 openid 的 row- 值不一致')
     if plan.algorithm_mismatch:
         tails = '、'.join(openid[-6:] for openid in plan.algorithm_mismatch[:5])
-        lines.append(f'算法漂移告警: {len(plan.algorithm_mismatch)} 条与 md5 算法不一致（…{tails}）')
+        lines.append(f'算法漂移告警: {len(plan.algorithm_mismatch)} 条快照值不在候选序列内'
+                     f'（…{tails}）')
     for conflict in plan.conflicts:
         lines.append(f'冲突: {conflict}')
     return '\n'.join(lines)

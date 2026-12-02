@@ -30,6 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from hoshino.identity.algorithm import GensokyoMd5Algorithm  # noqa: E402
 from hoshino.identity.importer import (  # noqa: E402
     OPENID_PATTERN,
     SnapshotError,
@@ -85,11 +86,13 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     apply = bool(args.apply)
+    # 漂移检查与落库后的分配共用同一个算法实例，避免两处实现漂移。
+    algorithm = GensokyoMd5Algorithm()
 
     try:
         snapshot = read_snapshot(args.source)
         overrides = {**load_overrides(args.target), **dict(args.override)}
-        plan = build_plan(snapshot, overrides=overrides)
+        plan = build_plan(snapshot, overrides=overrides, algorithm=algorithm)
     except SnapshotError as exc:
         print(f'错误: {exc}', file=sys.stderr)
         return 1
@@ -107,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
-        with IdentityStore(args.target) as store:
+        with IdentityStore(args.target, algorithm=algorithm) as store:
             report = apply_plan(store, plan)
             group_total = len(store.group_openids())
     except (IdentityConflictError, SnapshotError) as exc:

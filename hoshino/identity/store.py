@@ -14,10 +14,10 @@
 
 分配规则（`docs/nb2-idmap-gensokyo.md` §2、§7）：
 
-1. 先查正向表与 override；都没有才用 md5 算法分配。
-2. 算法候选从 9 位递增到 18 位；以“该 vuin 是否已被占用”为判据，占用包括反向表
+1. 先查正向表与 override；都没有才用 `algorithm` 分配（默认 Gensokyo md5）。
+2. 默认算法的候选从 9 位递增到 18 位；以“该 vuin 是否已被占用”为判据，占用包括反向表
    （`identities.vuin`）与 override 预留的 vuin。
-3. 18 位仍冲突则报错——绝不静默换算法。
+3. 候选耗尽仍冲突则报错——绝不静默换算法。
 
 本模块假定单线程（nb2 是单 asyncio 事件循环）；sqlite 连接不跨线程共享。
 """
@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .vuin import MAX_DIGITS, MIN_DIGITS, md5_digits, vuin_from_digits
+from .algorithm import IdAlgorithm, ensure_algorithm
 
 DEFAULT_DB_PATH = Path(os.path.expanduser('~/.hoshino/nb2-identity.sqlite3'))
 
@@ -101,9 +101,15 @@ class ClaimCode:
 
 
 class IdentityStore:
-    """身份映射表。`path` 不存在时自动建库并建表。"""
+    """身份映射表。`path` 不存在时自动建库并建表。
 
-    def __init__(self, path: str | os.PathLike[str] = DEFAULT_DB_PATH):
+    `algorithm` 只负责产出候选（见 :class:`hoshino.identity.algorithm.IdAlgorithm`）；
+    缺省是 Gensokyo 的 md5 算法。判重仍由本类用反向表与 override 完成。
+    """
+
+    def __init__(self, path: str | os.PathLike[str] = DEFAULT_DB_PATH, *,
+                 algorithm: IdAlgorithm | None = None):
+        self.algorithm = ensure_algorithm(algorithm)
         self.path = Path(path).expanduser()
         if self.path.parent and not self.path.parent.exists():
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -313,13 +319,12 @@ class IdentityStore:
     # ------------------------------------------------------------------ 内部
 
     def _allocate(self, openid: str) -> int:
-        digits = md5_digits(openid)
-        for length in range(MIN_DIGITS, MAX_DIGITS + 1):
-            candidate = vuin_from_digits(digits, length)
+        for candidate in self.algorithm.candidates(openid):
             if not self._vuin_taken(candidate, exclude_openid=openid):
                 return candidate
         raise IdentityConflictError(
-            f'openid {openid!r} 的 {MIN_DIGITS}..{MAX_DIGITS} 位候选 vuin 全部冲突')
+            f'openid {openid!r} 的候选 vuin 全部冲突'
+            f'（算法 {type(self.algorithm).__name__}）')
 
     def _vuin_taken(self, vuin: int, *, exclude_openid: str) -> bool:
         if self.vuin_to_openid(vuin) is not None:

@@ -12,6 +12,7 @@ import pytest
 
 PINNED_OPENID = 'A' * 32
 
+from hoshino.identity.algorithm import GensokyoMd5Algorithm
 from hoshino.identity.importer import (
     DEFAULT_OVERRIDES,
     ApplyReport,
@@ -37,6 +38,16 @@ OPENID_PINNED = 'C0FFEE00C0FFEE00C0FFEE00C0FFEE00'  # 算法 674819404，被 pin
 OPENID_LEADING_ZERO = '00000000000000000000000000000003'  # 35327958
 ORPHAN_1 = '666000111'
 ORPHAN_2 = '666000222'
+
+
+class FakeAlgorithm:
+    """按 openid 返回固定候选序列，用于证明 build_plan 只依赖接缝。"""
+
+    def __init__(self, candidates_by_openid):
+        self.candidates_by_openid = candidates_by_openid
+
+    def candidates(self, raw_id):
+        yield from self.candidates_by_openid.get(raw_id, [])
 
 
 @pytest.fixture(scope='module')
@@ -118,12 +129,41 @@ def test_plan_recomputes_the_algorithm_for_unpinned_openids(plan):
 
 
 def test_plan_reports_algorithm_drift_as_a_warning():
-    # 快照值不等于 md5 算法结果时，导入仍以快照为准，但必须报警。
+    # 快照值不在候选序列内时，导入仍以快照为准，但必须报警。
     snapshot = Snapshot(entries={OPENID_A: 180285901, OPENID_B: 123456789})
     plan = build_plan(snapshot)
     assert plan.algorithm_checked == 2
     assert plan.algorithm_mismatch == [OPENID_B]
     assert '算法漂移告警' in format_plan(plan)
+
+
+def test_plan_accepts_a_longer_retry_candidate():
+    # 9 位候选被占用时 Gensokyo 会存 10 位值；它仍在候选序列内，不算漂移。
+    candidates = list(GensokyoMd5Algorithm().candidates(OPENID_B))
+    plan = build_plan(Snapshot(entries={OPENID_B: candidates[1]}))
+    assert plan.algorithm_mismatch == []
+
+
+def test_plan_uses_an_injected_algorithm_for_the_drift_check():
+    plan = build_plan(
+        Snapshot(entries={OPENID_B: 123456789}),
+        algorithm=FakeAlgorithm({OPENID_B: [123456789]}),
+    )
+    assert plan.algorithm_checked == 1
+    assert plan.algorithm_mismatch == []
+
+
+def test_plan_flags_a_value_outside_an_injected_algorithms_candidates():
+    plan = build_plan(
+        Snapshot(entries={OPENID_A: 180285901}),
+        algorithm=FakeAlgorithm({OPENID_A: [987654321]}),
+    )
+    assert plan.algorithm_mismatch == [OPENID_A]
+
+
+def test_plan_rejects_an_algorithm_without_candidates():
+    with pytest.raises(TypeError):
+        build_plan(Snapshot(entries={}), algorithm=object())
 
 
 def test_format_plan_prints_the_ticket_counts(plan):
