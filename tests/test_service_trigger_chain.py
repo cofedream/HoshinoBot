@@ -216,6 +216,102 @@ async def test_on_message_runs_for_every_message_without_blocking(bot, dispatche
     assert counts == ['普通消息', '命令 参数', 'prefix']
 
 
+# --------------------------------------------------------- 对别人说的消息
+
+
+@async_test
+async def test_message_mentioning_someone_else_is_not_handled(bot, dispatcher):
+    """全量模式下别人 @ 另一个 bot 的消息也会推给本 bot，它不是在跟本 bot 说话。
+
+    at 段不计入纯文本，rex/keyword 不拦就会把消息里的命令当成对本 bot 说的
+    （2026-12-03 群里 @ 另一个 bot 的「详细查询」被本 bot 抢答）。
+    """
+    sv = service.Service('addressed-elsewhere')
+    seen = []
+
+    @sv.on_rex(r'^详细查询(图|文字)? ?(\d{13})?$')
+    async def detail(inner_bot, event):
+        seen.append(('rex', event.message.extract_plain_text()))
+
+    @sv.on_keyword('详细查询')
+    async def keyword(inner_bot, event):
+        seen.append(('keyword', event.plain_text))
+
+    await dispatcher.dispatch(
+        bot, make_event('[CQ:at,qq=700002] 详细查询 1423539397179'))
+    assert seen == []
+
+
+@async_test
+async def test_mention_appended_at_tail_is_not_handled(bot, dispatcher):
+    """AT 事件里 adapter 会把别人的 mention 追加到消息末尾，同样要拦。"""
+    sv = service.Service('addressed-elsewhere-tail')
+    seen = []
+
+    @sv.on_rex(r'^详细查询(图|文字)? ?(\d{13})?$')
+    async def detail(inner_bot, event):
+        seen.append('rex')
+
+    await dispatcher.dispatch(
+        bot, make_event('详细查询 1423539397179[CQ:at,qq=700002]'))
+    assert seen == []
+
+
+@async_test
+async def test_bare_and_mentioned_messages_still_handled(bot, dispatcher):
+    """没 @ 任何人（裸命令）或 @ 了本 bot 时，触发链不变。"""
+    sv = service.Service('addressed-to-me')
+    seen = []
+
+    @sv.on_rex(r'^详细查询(图|文字)? ?(\d{13})?$')
+    async def detail(inner_bot, event):
+        seen.append(event['to_me'])
+
+    await dispatcher.dispatch(bot, make_event('详细查询 1423539397179'))
+    await dispatcher.dispatch(
+        bot, make_event('详细查询 1423539397179', to_me=True))
+    assert seen == [False, True]
+
+
+@async_test
+async def test_addressed_elsewhere_still_runs_preprocessors(bot, dispatcher):
+    """preprocessor（kanna 的成员记录等）照常跑，只拦后面的响应链。"""
+    calls = []
+
+    @service.message_preprocessor
+    async def spy(inner_bot, event, _plugin_manager):
+        calls.append('preprocessor')
+
+    sv = service.Service('addressed-elsewhere-preprocessor')
+
+    @sv.on_message()
+    async def watcher(inner_bot, event):
+        calls.append('on_message')
+
+    @sv.on_rex(r'^详细查询(图|文字)? ?(\d{13})?$')
+    async def detail(inner_bot, event):
+        calls.append('rex')
+
+    await dispatcher.dispatch(
+        bot, make_event('[CQ:at,qq=700002] 详细查询 1423539397179'))
+    assert calls == ['preprocessor']
+
+
+@async_test
+async def test_at_everyone_is_not_addressed_elsewhere(bot, dispatcher):
+    """`@全体成员` 是广播，不是“@ 了别人”；仍按裸命令语义触发。"""
+    sv = service.Service('at-everyone')
+    seen = []
+
+    @sv.on_rex(r'^详细查询(图|文字)? ?(\d{13})?$')
+    async def detail(inner_bot, event):
+        seen.append(event['to_me'])
+
+    await dispatcher.dispatch(
+        bot, make_event('[CQ:at,qq=all] 详细查询 1423539397179'))
+    assert seen == [False]
+
+
 # ------------------------------------------------------------- preprocessor
 
 

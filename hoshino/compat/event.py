@@ -11,7 +11,8 @@
   self mention，对紧随的 text ``lstrip()``，**text 为空则删除该段**——否则
   ``on_fullmatch`` 的 ``len(message) == 1`` 会被空段破坏。
 - **to_me**：有 ``mentions`` 时按 ``is_you`` 重算（全量 @bot 时 adapter 给的是
-  false）；没有 mentions（AT / C2C 事件）才回退 adapter 的声明值。
+  false）；没有 mentions（AT / C2C 事件）才回退 adapter 的声明值。``@全体成员``
+  的 ``GroupMentionEveryone`` 没有 id、``is_you`` 恒为 True，不算 @ 本 bot。
 
 身份一律经 :mod:`hoshino.compat.identity` 的解析器换成 **vuin**；解析器默认由
 ticket 10 的 ``IdentityStore`` 构造，SQLite 路径**必须**由 ``HOSHINO_IDMAP_DB``
@@ -208,18 +209,36 @@ def _event_time(event: AdapterEvent) -> int:
     return int(time.time())
 
 
+def _is_self_mention(mention) -> bool:
+    """是否是 @ 本 bot 的具体用户 mention（排除 ``@全体成员``）。
+
+    ``GroupMentionEveryone`` 的 ``is_you`` 恒为 True、``scope`` 为 ``all``，
+    且没有 ``id``；它既不是 self mention，也不该把 ``to_me`` 置 true。
+    """
+    if not getattr(mention, 'is_you', False):
+        return False
+    if getattr(mention, 'scope', 'single') == 'all':
+        return False
+    return getattr(mention, 'id', None) is not None
+
+
 def _self_mention_ids(mentions) -> set[str]:
+    """收集指向本 bot 的 mention id（``@全体成员`` 不算）。"""
     return {
         str(mention.id)
         for mention in (mentions or ())
-        if getattr(mention, 'is_you', False)
+        if _is_self_mention(mention)
     }
 
 
 def _mentions_to_me(mentions, fallback: bool) -> bool:
-    """有 mentions 时只信 ``is_you``；没有时才回退 adapter 的声明值。"""
+    """有 mentions 时只信 ``is_you``；没有时才回退 adapter 的声明值。
+
+    ``@全体成员`` 是广播而不是 @ 本 bot，只有带 ``id`` 的 self mention
+    （``GroupMentionUser``）才算，与 nb1 的 ``is_tome()`` 一致。
+    """
     if mentions:
-        return any(getattr(mention, 'is_you', False) for mention in mentions)
+        return any(_is_self_mention(mention) for mention in mentions)
     return bool(fallback)
 
 

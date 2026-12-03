@@ -250,6 +250,25 @@ def test_mentioning_someone_else_is_not_to_me(resolver, deduper, message_ids):
     assert ev.message[1].data['text'] == ' 查卡'
 
 
+def test_at_everyone_is_not_to_me_and_does_not_crash(resolver, deduper,
+                                                    message_ids):
+    # `@全体成员` 是 GroupMentionEveryone：没有 id、is_you 恒为 True。
+    # 它既不能进 self mention 集合（取 id 会 AttributeError），也不能把
+    # to_me 置 true——与 nb1 的 is_tome() 一致（只有 @ 本 bot 才算）。
+    event = make_group_event(
+        content='<@all> 查卡',
+        mentions=[{'scope': 'all', 'is_you': True, 'username': '全体成员'}],
+    )
+
+    ev = adapt(event, resolver=resolver, deduper=deduper,
+               message_ids=message_ids)
+
+    assert ev['to_me'] is False
+    assert [seg.type for seg in ev.message] == ['at', 'text']
+    assert ev.message[0].data['qq'] == 'all'
+    assert ev.message[1].data['text'] == ' 查卡'
+
+
 class FakeClock:
     def __init__(self):
         self.now = 0.0

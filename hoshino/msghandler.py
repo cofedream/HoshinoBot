@@ -9,13 +9,15 @@ matcher 是“多个响应器按优先级依次尝试”。这里用**一个** p
 2. ``bot.remember_event(ev)`` 登记原始 ``message_id``（07 的 ``delete_msg`` 依赖）；
 3. 按注册顺序执行 ``message_preprocessor``；返回非空或抛 ``CanceledException``
    即中止整条消息；
-4. ``Service.on_message`` 的服务级 handler；
-5. nb1 同形触发器链（prefix / suffix / rex / keyword）；
-6. 命令表（``on_command`` / ``Service.on_command`` / ``sucmd``），handler 以
+4. 消息 @ 了别人、却没 @ 本 bot（``to_me=False`` 且带 ``at`` 段）时，判定为
+   “不是对本 bot 说的”，跳过 5–7；preprocessor 照常执行（成员记录等）；
+5. ``Service.on_message`` 的服务级 handler；
+6. nb1 同形触发器链（prefix / suffix / rex / keyword）；
+7. 命令表（``on_command`` / ``Service.on_command`` / ``sucmd``），handler 以
    ``CommandSession`` 调用；多轮会话（ticket 19）先续跑**会话池**里挂起的
    会话（缺参数时 ``session.get`` 抛 ``PausedException``），再匹配新命令；
    命中命令时按 nb1 ``Command.run`` 的顺序先跑 ``args_parser`` 再跑 handler；
-7. 捕获 ``FinishedException`` / ``CanceledException``，保证一个 handler 完成后
+8. 捕获 ``FinishedException`` / ``CanceledException``，保证一个 handler 完成后
    不会继续触发下一个。
 
 notice / request 各用一个同优先级的 matcher；它们不做去重（ticket 06 的
@@ -118,6 +120,14 @@ class MessageDispatcher:
                     f'{result}')
                 return True
 
+        # 1.5) 群消息 @ 了别人、却没 @ 本 bot：不是对本 bot 说的。
+        # preprocessor 已经跑过（成员记录等照常），这里只拦后面的响应链。
+        if _addressed_elsewhere(event):
+            logger.info(
+                f'Message {event.get("message_id")} mentions someone else and '
+                f'not this bot, response handlers skipped')
+            return True
+
         # 2) Service.on_message：每条消息都可尝试，不阻止后续命令/触发器。
         for handler in get_message_handlers():
             if not _message_type_matches(handler.event, event):
@@ -163,6 +173,32 @@ def _message_type_matches(registered: str, event: CQEvent) -> bool:
     if registered in ('*', ''):
         return True
     return registered == event.get('message_type')
+
+
+def _addressed_elsewhere(event: CQEvent) -> bool:
+    """这条消息 @ 了别人，却没有 @ 本 bot（``to_me`` 为 False）。
+
+    全量模式下别人 @ 另一个 bot 的消息也会推给本 bot；``at`` 段不计入
+    ``extract_plain_text()``，rex / keyword 触发器只看纯文本，不拦就会把消息
+    里的命令当成对本 bot 说的。adapter 还可能把别人的 mention 追加到消息
+    末尾，所以不能只看首段。prefix / fullmatch / 命令匹配本来就会因首段或
+    整串带 ``at`` 而不命中，这里统一成一条规则。
+
+    ``@全体成员``（``at`` 的 ``qq`` 为 ``all``）是广播、包含本 bot，不算
+    “@ 了别人”，仍按裸命令语义处理。
+    """
+    if event.get('to_me'):
+        return False
+    message = event.get('message')
+    if not message:
+        return False
+    for segment in message:
+        if getattr(segment, 'type', None) != 'at':
+            continue
+        if str(segment.data.get('qq')) == 'all':
+            continue
+        return True
+    return False
 
 
 def _log_handler_error(sf, event, exc: Exception, kind: str) -> None:
