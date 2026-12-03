@@ -53,7 +53,7 @@ HoshinoBot 的功能开发以服务 [公主连结☆Re:Dive](http://priconne-red
 - **切噜语编解码**：切噜～♪
 - **竞技场余矿查询**
 
-> 由于bot的功能会快速迭代开发，使用方式这里不进行具体的说明，请向bot发送"help"或移步[此文件](hoshino/modules/botmanage/help.py)查看详细。会战管理功能的详细说明，请[点击这里](hoshino/modules/pcrclanbattle/clanbattle/README.md)
+> 由于bot的功能会快速迭代开发，使用方式这里不进行具体的说明，请向bot发送"帮助"查看可用分类，再发送"帮助分类名"查看服务列表，发送"帮助服务名"查看单个服务的详细说明。会战管理功能的详细说明，请[点击这里](hoshino/modules/pcrclanbattle/clanbattle/README.md)
 
 </details>
 

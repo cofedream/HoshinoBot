@@ -54,7 +54,8 @@ async def main():
     dispatcher = msghandler.MessageDispatcher(bot=bot)
 
     assert await dispatcher.dispatch(bot, make_event('帮助', 1)) is True
-    assert bot.sent and 'HoshinoBot使用说明' in bot.sent[0][0]
+    assert bot.sent and 'HoshinoBot 帮助' in bot.sent[0][0]
+    assert '发送 [帮助分类名]' in bot.sent[0][0]
 
     assert await dispatcher.dispatch(bot, make_event('/服务列表', 2)) is True
     assert bot.sent[-1][0].startswith('群800001服务一览：')

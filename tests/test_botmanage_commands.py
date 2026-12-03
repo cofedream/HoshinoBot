@@ -52,6 +52,10 @@ from hoshino import plugin_loader
 load = plugin_loader.load_modules({'botmanage', 'dice'})
 assert not load.failed, load.failed
 
+# 帮助体系不应展示没有 help_ 的服务；纯空分类也不该出现在分类索引里。
+hoshino.Service('no-help', help_='', visible=True)
+hoshino.Service('empty-bundle', help_='', visible=True, bundle='空分类')
+
 install_bot_api_fallbacks()
 
 from hoshino import HoshinoBot
@@ -121,7 +125,41 @@ async def main():
     dispatcher = msghandler.MessageDispatcher(bot=bot)
 
     assert await dispatcher.dispatch(bot, make_event('帮助')) is True
-    assert any('HoshinoBot使用说明' in text for text in sent_texts()), \
+    out = sent_texts()
+    assert out and 'HoshinoBot 帮助' in out[0], out
+    assert '当前可用分类：[帮助通用]' in out[0], out
+    assert '[帮助空分类]' not in out[0], out
+    assert 'pcr会战' not in out[0], out
+    assert '基于开源项目 HoshinoBot 修改' in out[0], out
+    assert '本仓库：github.com/cofedream/HoshinoBot' in out[0], out
+
+    api.calls.clear()
+    assert await dispatcher.dispatch(bot, make_event('帮助通用')) is True
+    joined = '\n'.join(sent_texts())
+    assert '发送 [帮助服务名]' in joined, sent_texts()
+    assert 'dice' in joined, sent_texts()
+    assert '_help_' not in joined, sent_texts()
+    assert 'no-help' not in joined, sent_texts()
+    # 分类帮助只列服务名，不展开每个服务的完整说明。
+    assert '[.r] 掷骰子' not in joined, sent_texts()
+
+    api.calls.clear()
+    assert await dispatcher.dispatch(bot, make_event('帮助dice')) is True
+    assert any('[.r] 掷骰子' in text for text in sent_texts()), sent_texts()
+
+    api.calls.clear()
+    assert await dispatcher.dispatch(bot, make_event('帮助空分类')) is True
+    assert any('该分类暂无帮助说明' in text for text in sent_texts()), \
+        sent_texts()
+
+    api.calls.clear()
+    assert await dispatcher.dispatch(bot, make_event('帮助no-help')) is True
+    assert any('no-help：暂无详细说明' in text for text in sent_texts()), \
+        sent_texts()
+
+    api.calls.clear()
+    assert await dispatcher.dispatch(bot, make_event('帮助不存在')) is True
+    assert any('未找到帮助：不存在' in text for text in sent_texts()), \
         sent_texts()
 
     api.calls.clear()
