@@ -19,7 +19,6 @@ prompt → 继续 → 取消三条路径（``test_arena_upload_multi_round``）�
 
 SANDBOX = r'''
 import asyncio
-import json
 import os
 import random
 import sys
@@ -62,7 +61,6 @@ for _rel in (
     'img/priconne/unit/icon_unit_100011.png',
     'img/priconne/unit/icon_unit_100061.png',
     'img/priconne/kokkoro_stamp.png',
-    'img/priconne/comic/episode_132.png',
     'img/priconne/quick/r18-5-cn-0.png',
     'img/priconne/quick/黄骑充电.jpg',
     'img/priconne/KyaruMiniGame/注音文字.jpg',
@@ -70,12 +68,6 @@ for _rel in (
     'img/BuyPotion.jpg',
 ):
     make_asset(_rel)
-
-with open(os.path.join(RES, 'img/priconne/comic/index.json'),
-          'w', encoding='utf8') as f:
-    json.dump({'132': {'title': '测试第132话',
-                       'link': 'https://example.invalid/132'}},
-              f, ensure_ascii=False)
 
 config.RES_DIR = RES
 config.RES_PROTOCOL = os.environ.get('HOSHINO_TEST_RES_PROTOCOL', 'file')
@@ -120,9 +112,7 @@ chara.download_chara_icon = _no_download
 
 # 默认关闭的订阅服务在真实群里要先「启用」；这里直接开给沙箱群。
 from hoshino.modules.priconne import arena_reminder, buy_potion_reminder
-from hoshino.modules.priconne import comic
 
-comic.sv.set_enable(GROUP_VUIN)
 buy_potion_reminder.sv.set_enable(GROUP_VUIN)
 arena_reminder.svtw.set_enable(GROUP_VUIN)
 arena_reminder.svjp.set_enable(GROUP_VUIN)
@@ -237,7 +227,6 @@ print('FILE_PROTOCOL_OK')
 REQUIRED = [
     'hoshino.modules.priconne.chara',
     'hoshino.modules.priconne.cherugo',
-    'hoshino.modules.priconne.comic',
     'hoshino.modules.priconne.gacha',
     'hoshino.modules.priconne.gacha.gacha',
     'hoshino.modules.priconne.games.desc_guess',
@@ -306,28 +295,6 @@ def test_gacha_commands_send_text_and_image_in_one_message(run_python,
     result = run_python(SANDBOX + GACHA_COMMANDS, env={'HOME': str(tmp_path)})
     assert result.returncode == 0, result.stderr
     assert 'GACHA_OK' in result.stdout
-
-
-COMIC_COMMANDS = r'''
-async def main():
-    handled, sent = await run('官漫132')
-    assert handled is True, handled
-    assert len(sent) == 1, sent
-    message = segments(sent[0])
-    assert image_count(sent[0]) == 1, message
-    assert '第132話 测试第132话' in text_of(sent[0]), message
-    print('COMIC_OK')
-
-
-asyncio.run(main())
-'''
-
-
-def test_comic_uses_send_path_without_network(run_python, tmp_path):
-    result = run_python(SANDBOX + COMIC_COMMANDS,
-                        env={'HOME': str(tmp_path)})
-    assert result.returncode == 0, result.stderr
-    assert 'COMIC_OK' in result.stdout
 
 
 LOOKUP_COMMANDS = r'''
@@ -454,14 +421,13 @@ EXPECTED = {
     'pcr_reminder_tw': "cron[hour='14', minute='45']",
     'pcr_reminder_jp': "cron[hour='13', minute='45']",
     'hour_call': "cron[hour='*/6']",
-    'update_seeker': "cron[minute='*/5', second='25']",
     'pull_chara': "cron[hour='5']",
 }
 
 from hoshino import scheduler
 
 jobs = {job.func.__name__: job for job in scheduler.get_jobs()}
-assert len(jobs) == 5, sorted(jobs)
+assert len(jobs) == 4, sorted(jobs)
 assert set(jobs) == set(EXPECTED), (sorted(jobs), sorted(EXPECTED))
 for name, trigger in EXPECTED.items():
     assert str(jobs[name].trigger) == trigger, (name, str(jobs[name].trigger))
@@ -470,7 +436,7 @@ print('JOBS_OK')
 '''
 
 
-def test_five_scheduled_jobs_registered_with_expected_triggers(run_python,
+def test_four_scheduled_jobs_registered_with_expected_triggers(run_python,
                                                                tmp_path):
     result = run_python(SANDBOX + SCHEDULED_JOBS, env={'HOME': str(tmp_path)})
     assert result.returncode == 0, result.stderr

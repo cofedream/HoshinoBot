@@ -172,7 +172,7 @@ apply 后计数 ≠ 42 + 补采数 → **回滚触发条件 1**，立即执行 �
 ```bash
 cp ~/nb2-cutover.env .env          # 或手工编辑：生产应用 1906062656 + HOSHINO_SELF_ID + HOSHINO_IDMAP_DB
 
-同时确认 `hoshino/config/__bot__.py` 的 `MODULES_ON` 保持 4 个模块（`priconne` 已重新启用，kanna 依赖其 `chara`/`_pcr_data`）。`res.zip` 的 `img/priconne/gadget/` 与 `img/priconne/comic/` 未安装（用户 2026-12-02 决定不获取），抽卡图、竞技场图标、官漫按不可用接受，**不要**放进切流冒烟。
+同时确认 `hoshino/config/__bot__.py` 的 `MODULES_ON` 保持 4 个模块（`priconne` 已重新启用，kanna 依赖其 `chara`/`_pcr_data`）。`res.zip` 的 `img/priconne/gadget/` 未安装（用户 2026-12-02 决定不获取），抽卡图、竞技场图标按不可用接受，**不要**放进切流冒烟。官漫与官网新闻模块已于 2026-12-04 整体移除（爬虫失效且缺 `img/priconne/comic/`），不再有对应命令与定时任务。
 .venv/bin/python scripts/nb2/cutover.py --check    # 必须 0 FAIL（P02/P08/P12 应 PASS）
 nohup .venv/bin/python run.py >> log/nb2.log 2>&1 &
 tail -f log/nb2.log
