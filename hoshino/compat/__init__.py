@@ -3,6 +3,9 @@
 ticket 05 落地消息模型；ticket 06 落地事件代理与身份注入点；ticket 07 落地
 Bot 代理与被动回复台账；ticket 09 落地 CommandSession / argparse / 权限；
 ticket 08 落地 Service 与触发器链。
+
+adapter-qq 的平台知识集中在 :mod:`hoshino.compat.qq`（事件/消息转换、被动配额、
+主动闸门、API 模型）；本包顶层只保留 OneBot 形状的公共接口，见 ADR-0003。
 """
 
 from .argparse import ArgumentParser

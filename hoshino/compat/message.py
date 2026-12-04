@@ -3,26 +3,19 @@
 插件的三万余行代码建立在 nb1（aiocqhttp）的 ``Message`` /
 ``MessageSegment`` 上：``MessageSegment.image()``、
 ``ev.message.extract_plain_text()``、裸 CQ 码字符串、``R.img().cqcode``。
-nb2 的 ``Message`` 语义不同，这里提供一份「同形」实现，并负责与
-adapter-qq 消息段互转。
+nb2 的 ``Message`` 语义不同，这里提供一份「同形」实现。
 
 设计约束：
 
 - 对外保持 OneBot v11 形状（见 ADR-0002）；插件代码 0 改动。
-- 本模块只依赖 nb2 的 ``nonebot.adapters.qq``，不 import nb1 的
-  ``nonebot`` 符号（两者 import 名相同，不能混用）。
+- **本模块不 import 任何 adapter**：``to_adapter`` / ``from_adapter`` 延迟
+  委托给 :mod:`hoshino.compat.qq.messages`，平台知识集中在
+  ``hoshino/compat/qq/``。
 - 图片的 ``rkey`` 会过期：入站只做即时转换，不缓存 URL。
 """
 
-import base64
 import re
-from pathlib import Path
 from typing import Any, Dict, Iterable, Optional, Tuple, Union
-from urllib.parse import urlparse
-from urllib.request import url2pathname
-
-from nonebot.adapters.qq import Message as AdapterMessage
-from nonebot.adapters.qq import MessageSegment as AdapterMessageSegment
 
 __all__ = ['escape', 'unescape', 'MessageSegment', 'Message']
 
@@ -140,73 +133,29 @@ class MessageSegment(dict):
     def __radd__(self, other: Any) -> 'Message':
         return Message(self).__radd__(other)
 
-    def to_adapter(self) -> AdapterMessageSegment:
-        """nb1 同形消息段 → adapter-qq 消息段。
+    def to_adapter(self):
+        """nb1 同形消息段 → adapter 消息段（实现见 ``compat/qq/messages.py``）。
 
         图片 / 语音：``http(s)`` 走 URL 段；``file://``、裸路径与
         ``base64://`` 走 ``file_image`` / ``file_audio``（本地字节上传）。
         ``at`` 走 ``mention_user``（``all`` 走 ``mention_everyone``）。
         官方平台发不出的段（如 ``share``）抛 ``ValueError``，不静默丢弃。
         """
-        type_ = self.type
-        data = self.data
+        from .qq.messages import segment_to_adapter
 
-        if type_ == 'text':
-            return AdapterMessageSegment.text(str(data.get('text', '')))
-        if type_ == 'at':
-            target = str(data['qq'])
-            if target == 'all':
-                return AdapterMessageSegment.mention_everyone()
-            return AdapterMessageSegment.mention_user(target)
-        if type_ == 'face':
-            return AdapterMessageSegment.emoji(str(data['id']))
-        if type_ == 'image':
-            return _attachment_to_adapter('image', str(data['file']))
-        if type_ == 'record':
-            return _attachment_to_adapter('record', str(data['file']))
-        if type_ == 'reply':
-            return AdapterMessageSegment.reference(str(data['id']))
-
-        raise ValueError(f'unsupported message segment type: {type_}')
+        return segment_to_adapter(self)
 
     @classmethod
-    def from_adapter(cls, segment: AdapterMessageSegment) -> 'MessageSegment':
-        """adapter-qq 消息段 → nb1 同形消息段。
+    def from_adapter(cls, segment) -> 'MessageSegment':
+        """adapter 消息段 → nb1 同形消息段（实现见 ``compat/qq/messages.py``）。
 
         入站图片保留带 ``rkey`` 的 URL（rkey 会过期，调用方必须即时处理）。
         未识别的段退化为同名 CQ 段，避免整条事件因未知段崩掉；出站时
         再由 :meth:`to_adapter` 决定是否支持。
         """
-        type_ = segment.type
-        data = segment.data
+        from .qq.messages import segment_from_adapter
 
-        if type_ == 'text':
-            return cls.text(str(data.get('text', '')))
-        if type_ == 'mention_user':
-            return cls.at(str(data['user_id']))
-        if type_ == 'mention_everyone':
-            return cls.at('all')
-        if type_ == 'emoji':
-            emoji_id = str(data.get('id', ''))
-            if emoji_id.isdigit():
-                return cls.face(int(emoji_id))
-        if type_ == 'image':
-            return cls.image(str(data['url']))
-        if type_ in _ADAPTER_ATTACHMENT_TO_CQ:
-            return cls(type_=_ADAPTER_ATTACHMENT_TO_CQ[type_],
-                       data={'file': str(data['url'])})
-        if type_ in _ADAPTER_LOCAL_ATTACHMENT_TO_CQ:
-            content = bytes(data.get('content') or b'')
-            encoded = base64.b64encode(content).decode()
-            return cls(type_=_ADAPTER_LOCAL_ATTACHMENT_TO_CQ[type_],
-                       data={'file': 'base64://' + encoded})
-        if type_ == 'reference':
-            reference = data.get('reference')
-            message_id = getattr(reference, 'message_id', reference)
-            return cls.reply(message_id)
-
-        return cls(type_=type_, data={
-            key: _cq_value(value) for key, value in data.items()})
+        return segment_from_adapter(segment)
 
     @staticmethod
     def text(text: str) -> 'MessageSegment':
@@ -263,49 +212,6 @@ class MessageSegment(dict):
                               }))
 
 
-def _attachment_to_adapter(segment_type: str, file: str) -> AdapterMessageSegment:
-    """图片 / 语音的 URL 或本地字节 → adapter-qq 附件段。"""
-    is_image = segment_type == 'image'
-
-    if file.startswith('base64://'):
-        content = base64.b64decode(file[len('base64://'):])
-        factory = (AdapterMessageSegment.file_image if is_image
-                   else AdapterMessageSegment.file_audio)
-        return factory(content)
-
-    if file.startswith(('http://', 'https://')):
-        factory = (AdapterMessageSegment.image if is_image
-                   else AdapterMessageSegment.audio)
-        return factory(file)
-
-    if file.startswith('file://'):
-        file = url2pathname(urlparse(file).path)
-
-    factory = (AdapterMessageSegment.file_image if is_image
-               else AdapterMessageSegment.file_audio)
-    return factory(Path(file))
-
-
-_ADAPTER_ATTACHMENT_TO_CQ = {
-    'audio': 'record',
-    'video': 'video',
-    'file': 'file',
-}
-
-_ADAPTER_LOCAL_ATTACHMENT_TO_CQ = {
-    'file_image': 'image',
-    'file_audio': 'record',
-    'file_video': 'video',
-    'file_file': 'file',
-}
-
-
-def _cq_value(value: Any) -> str:
-    if isinstance(value, bytes):
-        return base64.b64encode(value).decode()
-    return str(value)
-
-
 class Message(list):
     """消息，即消息段列表。"""
 
@@ -320,21 +226,16 @@ class Message(list):
 
     @classmethod
     def from_adapter(cls, message: Any) -> 'Message':
-        """adapter-qq 消息 → nb1 同形消息。"""
-        if isinstance(message, str):
-            return cls(message)
+        """adapter 消息 → nb1 同形消息（实现见 ``compat/qq/messages.py``）。"""
+        from .qq.messages import message_from_adapter
 
-        result = cls()
-        for segment in message:
-            result.append(MessageSegment.from_adapter(segment))
-        return result
+        return message_from_adapter(message)
 
-    def to_adapter(self) -> AdapterMessage:
-        """nb1 同形消息 → adapter-qq 消息。"""
-        result = AdapterMessage()
-        for segment in self:
-            result.append(segment.to_adapter())
-        return result
+    def to_adapter(self):
+        """nb1 同形消息 → adapter 消息（实现见 ``compat/qq/messages.py``）。"""
+        from .qq.messages import message_to_adapter
+
+        return message_to_adapter(self)
 
     @staticmethod
     def _split_iter(msg_str: str) -> Iterable[MessageSegment]:
