@@ -34,12 +34,13 @@ pytz==2026.6
 
 # 插件运行时依赖（ticket 14：priconne）
 # - Pillow：chara/arena/gacha 的头像与合成图；numpy：query.miner 的钻石表
-# - fuzzywuzzy：角色别称模糊匹配；beautifulsoup4：news.spider 解析官网 HTML
+# - fuzzywuzzy：角色别称模糊匹配
 # 说明：matplotlib 暂未安装（priconne 无绘图调用；util 对其是可选导入）。
+# beautifulsoup4 已移除：它此前只服务 priconne.news.spider，该模块因三个官网
+# 爬虫全部失效（台服缺 lxml、B 服 412、日服页面改版）已整体删除。
 pillow==12.3.0
 numpy==2.2.6
 fuzzywuzzy==0.18.0
-beautifulsoup4==4.15.0
 
 # 插件运行时依赖（ticket 15：pcr-query）
 # - requests：查公会/公会总表走 B 站工具箱接口，插件入口顶层就 import；

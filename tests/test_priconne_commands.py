@@ -120,17 +120,12 @@ chara.download_chara_icon = _no_download
 
 # 默认关闭的订阅服务在真实群里要先「启用」；这里直接开给沙箱群。
 from hoshino.modules.priconne import arena_reminder, buy_potion_reminder
-from hoshino.modules.priconne import comic, news
+from hoshino.modules.priconne import comic
 
 comic.sv.set_enable(GROUP_VUIN)
-news.svtw.set_enable(GROUP_VUIN)
-news.svbl.set_enable(GROUP_VUIN)
-news.svjp.set_enable(GROUP_VUIN)
 buy_potion_reminder.sv.set_enable(GROUP_VUIN)
 arena_reminder.svtw.set_enable(GROUP_VUIN)
 arena_reminder.svjp.set_enable(GROUP_VUIN)
-# 新闻抓取与平台无关（本票只验发送路径）：直接放缓存，不触发 HTTP。
-news.SonetSpider.item_cache = [news.Item(idx='1', content='测试新闻标题')]
 
 from hoshino import HoshinoBot, msghandler
 from hoshino.bot_api import install_bot_api_fallbacks
@@ -248,8 +243,6 @@ REQUIRED = [
     'hoshino.modules.priconne.games.desc_guess',
     'hoshino.modules.priconne.games.avatar_guess',
     'hoshino.modules.priconne.login_bonus',
-    'hoshino.modules.priconne.news',
-    'hoshino.modules.priconne.news.spider',
     'hoshino.modules.priconne.query',
     'hoshino.modules.priconne.query.miner',
     'hoshino.modules.priconne.query.whois',
@@ -315,7 +308,7 @@ def test_gacha_commands_send_text_and_image_in_one_message(run_python,
     assert 'GACHA_OK' in result.stdout
 
 
-COMIC_NEWS_COMMANDS = r'''
+COMIC_COMMANDS = r'''
 async def main():
     handled, sent = await run('官漫132')
     assert handled is True, handled
@@ -323,23 +316,18 @@ async def main():
     message = segments(sent[0])
     assert image_count(sent[0]) == 1, message
     assert '第132話 测试第132话' in text_of(sent[0]), message
-
-    handled, sent = await run('台服新闻')
-    assert handled is True, handled
-    assert len(sent) == 1, sent
-    assert '测试新闻标题' in text_of(sent[0]), segments(sent[0])
-    print('COMIC_NEWS_OK')
+    print('COMIC_OK')
 
 
 asyncio.run(main())
 '''
 
 
-def test_comic_and_news_use_send_path_without_network(run_python, tmp_path):
-    result = run_python(SANDBOX + COMIC_NEWS_COMMANDS,
+def test_comic_uses_send_path_without_network(run_python, tmp_path):
+    result = run_python(SANDBOX + COMIC_COMMANDS,
                         env={'HOME': str(tmp_path)})
     assert result.returncode == 0, result.stderr
-    assert 'COMIC_NEWS_OK' in result.stdout
+    assert 'COMIC_OK' in result.stdout
 
 
 LOOKUP_COMMANDS = r'''
@@ -467,16 +455,13 @@ EXPECTED = {
     'pcr_reminder_jp': "cron[hour='13', minute='45']",
     'hour_call': "cron[hour='*/6']",
     'update_seeker': "cron[minute='*/5', second='25']",
-    'sonet_news_poller': "cron[minute='*/5']",
-    'bili_news_poller': "cron[minute='*/5']",
-    'jp_news_poller': "cron[minute='*/5']",
     'pull_chara': "cron[hour='5']",
 }
 
 from hoshino import scheduler
 
 jobs = {job.func.__name__: job for job in scheduler.get_jobs()}
-assert len(jobs) == 8, sorted(jobs)
+assert len(jobs) == 5, sorted(jobs)
 assert set(jobs) == set(EXPECTED), (sorted(jobs), sorted(EXPECTED))
 for name, trigger in EXPECTED.items():
     assert str(jobs[name].trigger) == trigger, (name, str(jobs[name].trigger))
@@ -485,7 +470,7 @@ print('JOBS_OK')
 '''
 
 
-def test_eight_scheduled_jobs_registered_with_expected_triggers(run_python,
+def test_five_scheduled_jobs_registered_with_expected_triggers(run_python,
                                                                tmp_path):
     result = run_python(SANDBOX + SCHEDULED_JOBS, env={'HOME': str(tmp_path)})
     assert result.returncode == 0, result.stderr
