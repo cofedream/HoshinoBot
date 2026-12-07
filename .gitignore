@@ -31,6 +31,9 @@ log/
 TRASH/
 kokkoro-OLD/
 
+# 本地工作数据（Agent 记忆、草稿等），不入库
+.workbuddy/
+
 # VSCode Folder
 .vscode/
 
