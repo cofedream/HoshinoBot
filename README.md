@@ -391,6 +391,19 @@ git clone https://github.com/SonderXiaoming/convert2img
 
 > 资源包不是启动必需；没有它时图片类功能会报缺少资源或降级为纯文字。
 
+角色头像缺失时，bot 会自动按优先级下载：默认先查 [bwiki](https://wiki.biligame.com/pcr)（国内网络更快），未收录或失败再回退 [干炸里脊资源站](https://redive.estertion.win/)。想调整顺序时，在 `hoshino/config/priconne.py` 里加（可选，不加即用默认值）：
+
+```python
+class chara:
+    ICON_SOURCES = ("bilibili", "estertion")   # 也支持 "bwiki" 别名
+```
+
+批量补齐头像（默认同样走 bwiki，未收录的自动回退）：
+
+```bash
+.venv/bin/python scripts/download_all_chara_icons.py
+```
+
 #### pcrdfans授权key
 
 竞技场查询功能的数据来自 [公主连结Re: Dive Fan Club - 硬核的竞技场数据分析站](https://pcrdfans.com/) ，查询需要授权key。您可以向pcrdfans的作者索要。（注：由于最近机器人搭建者较多，pcrdfans的作者最近常被打扰，我们**不建议**您因本项目而去联系他，推荐您前往网站[pcrdfans.com](https://pcrdfans.com)进行查询）
@@ -422,6 +435,8 @@ MIKAN_TOKEN = "abcdfegABCFEFG+123=="
 </details>
 
 ## 友情链接
+
+**公主连结 bilibili wiki**: https://wiki.biligame.com/pcr
 
 **干炸里脊资源站**: https://redive.estertion.win/
 

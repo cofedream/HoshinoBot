@@ -1,5 +1,6 @@
 import asyncio
 import importlib
+import time
 from io import BytesIO
 
 import pygtrie
@@ -108,24 +109,144 @@ async def gen_team_pic(team, size=64, star_slot_verbose=True):
     return des
 
 
-async def download_chara_icon(id_, star):
-    url = f'https://redive.estertion.win/icon/unit/{id_}{star}1.webp'
-    save_path = R.img(f'priconne/unit/icon_unit_{id_}{star}1.png').path
-    logger.info(f'Downloading chara icon from {url}')
+# ---------------------------------------------------------------
+# 角色头像下载源，按优先级从前往后尝试
+#
+# 默认优先 bilibili wiki（国内网络环境更快更稳），失败后回退到
+# 干炸里脊资源站（redive.estertion.win）。顺序可通过
+# hoshino/config/priconne.py 中的 chara.ICON_SOURCES 调整。
+# ---------------------------------------------------------------
+BWIKI_API = 'https://wiki.biligame.com/pcr/api.php'
+ESTERTION_UNIT_URL = 'https://redive.estertion.win/icon/unit/{id_}{star}1.webp'
+
+ICON_SOURCES = ('bilibili', 'estertion')
+try:
+    from hoshino.config.priconne import chara as _chara_config
+    if getattr(_chara_config, 'ICON_SOURCES', None):
+        ICON_SOURCES = tuple(_chara_config.ICON_SOURCES)
+except Exception:
+    pass
+
+# bwiki 文件名与图片直链一一对应，缓存解析结果，避免重复查询；
+# 未收录的文件也缓存一段时间，防止反复请求把 wiki 惹毛
+_bwiki_url_cache = {}   # {(id_, star): (url or None, timestamp)}
+_BWIKI_MISS_TTL = 6 * 3600
+# bwiki 主站对并发较敏感，限制同时进行的 API 请求数
+# （按事件循环惰性创建，避免重启换 loop 后信号量绑定报错）
+_BWIKI_MAX_CONCURRENCY = 4
+_bwiki_semaphores = {}
+
+
+def _get_bwiki_semaphore():
+    loop = asyncio.get_running_loop()
+    sem = _bwiki_semaphores.get(loop)
+    if sem is None:
+        sem = _bwiki_semaphores[loop] = asyncio.Semaphore(_BWIKI_MAX_CONCURRENCY)
+    return sem
+
+
+async def _bwiki_icon_url(id_, star):
+    '''用 MediaWiki API 查询头像文件的直链，未收录时返回 None'''
+    key = (id_, star)
+    cached = _bwiki_url_cache.get(key)
+    if cached is not None:
+        url, ts = cached
+        if url or time.time() - ts < _BWIKI_MISS_TTL:
+            return url
+
+    params = {
+        'action': 'query',
+        'format': 'json',
+        'prop': 'imageinfo',
+        'iiprop': 'url',
+        'titles': f'File:Icon_unit_{id_}{star}1.png',
+    }
     try:
-        rsp = await aiorequests.get(url, stream=True, timeout=5)
-        if 200 == rsp.status_code:
-            img = Image.open(BytesIO(await rsp.content))
-            img.save(save_path)
-            logger.info(f'Saved to {save_path}')
-            return 0    # ok
-        else:
-            logger.error(f'Failed to download {url}. HTTP {rsp.status_code}')
-            return 1        # error
+        async with _get_bwiki_semaphore():
+            rsp = await aiorequests.get(BWIKI_API, params=params, timeout=10)
+        if 200 != rsp.status_code:
+            logger.warning(f'bwiki query failed. HTTP {rsp.status_code}')
+            return None     # 网络异常，不缓存，下次重试
+        pages = (await rsp.json()).get('query', {}).get('pages', {}) or {}
     except Exception as e:
-        logger.error(f'Failed to download {url}. {type(e)}')
-        logger.exception(e)
-        return 1        # error
+        logger.warning(f'bwiki query failed. {type(e)}')
+        logger.debug(e)
+        return None
+
+    url = None
+    for page in pages.values():
+        imageinfo = page.get('imageinfo') or []
+        if imageinfo and imageinfo[0].get('url'):
+            url = imageinfo[0]['url']
+            break
+    if not url:
+        logger.debug(f'bwiki has no icon_unit_{id_}{star}1.png')
+    _bwiki_url_cache[key] = (url, time.time())
+    return url
+
+
+async def _fetch_bytes(url, timeout, retries=2):
+    '''下载二进制内容，失败重试一次，最终失败返回 None'''
+    for attempt in range(retries):
+        try:
+            rsp = await aiorequests.get(url, stream=True, timeout=timeout)
+            if 200 == rsp.status_code:
+                return await rsp.content
+            logger.warning(f'Failed to download {url}. HTTP {rsp.status_code}')
+        except Exception as e:
+            logger.warning(f'Failed to download {url}. {type(e)}')
+            logger.debug(e)
+        if attempt < retries - 1:
+            await asyncio.sleep(0.5)
+    return None
+
+
+async def _fetch_bwiki_icon(id_, star):
+    url = await _bwiki_icon_url(id_, star)
+    if not url:
+        return None
+    # 直链在 patchwiki CDN 上，不经过 wiki 主站，无需限流
+    return await _fetch_bytes(url, timeout=10)
+
+
+async def _fetch_estertion_icon(id_, star):
+    url = ESTERTION_UNIT_URL.format(id_=id_, star=star)
+    return await _fetch_bytes(url, timeout=5)
+
+
+_ICON_FETCHERS = {
+    'bilibili': _fetch_bwiki_icon,
+    'bwiki': _fetch_bwiki_icon,
+    'estertion': _fetch_estertion_icon,
+}
+
+
+async def download_chara_icon(id_, star):
+    save_path = R.img(f'priconne/unit/icon_unit_{id_}{star}1.png').path
+    for source in ICON_SOURCES:
+        fetcher = _ICON_FETCHERS.get(source)
+        if fetcher is None:
+            logger.warning(f'Unknown chara icon source "{source}", skipped')
+            continue
+        try:
+            content = await fetcher(id_, star)
+        except Exception as e:
+            logger.warning(f'Failed to download icon_unit_{id_}{star}1.png from {source}. {type(e)}')
+            logger.debug(e)
+            continue
+        if not content:
+            continue
+        try:
+            img = Image.open(BytesIO(content))
+            img.save(save_path)
+        except Exception as e:
+            logger.warning(f'Invalid image from {source} for icon_unit_{id_}{star}1.png. {type(e)}')
+            logger.debug(e)
+            continue
+        logger.info(f'Saved icon_unit_{id_}{star}1.png from {source} to {save_path}')
+        return 0    # ok
+    logger.error(f'Failed to download icon_unit_{id_}{star}1.png from all sources: {", ".join(ICON_SOURCES)}')
+    return 1        # error
 
 
 class Chara:
