@@ -365,7 +365,7 @@ git clone https://github.com/SonderXiaoming/convert2img
 
 | 状态 | 模块 |
 | --- | --- |
-| 默认启用、有测试 | `botmanage`、`priconne` |
+| 默认启用、有测试 | `botmanage`、`priconne`、`custom_qa`（自定义问答） |
 | 默认启用、部分可用 | `dice`、`groupmaster`（`anti_abuse.py` 加载失败） |
 | 默认启用、当前不可用 | `pcrclanbattle`（缺 matplotlib / NoneBot 1 API，加载失败，不影响启动） |
 | 扩展（仓库外） | `kanna_connection_redive_2`、`pcr-query`（按第 9 步安装） |
