@@ -5,7 +5,7 @@ kanna 是外部仓库（15k 行 / 46 py），不能改源码，也不能联网�
 
 1. 安装 nb1 shim（ticket 08/09）；
 2. 注入两个 kanna 依赖、但本仓库没有 vendored 的兄弟模块
-   （`multicq_send` / `convert2img`，见文件末尾“缺口”）；
+   （`multicq_send` / `convert2img`：kanna import 自有逻辑时无条件引用）；
 3. 用 ticket 13 的 `plugin_loader` 加载 kanna（等价于 `MODULES_ON` 路径）；
 4. 把 `pcr_sqla` 指到临时 SQLite，用 fake bot / adapter event 分发命令。
 
@@ -64,7 +64,7 @@ install_nonebot_shims()
 
 
 # --- kanna 依赖、但本仓库没有的两个兄弟模块 ---------------------------------
-# kanna 源码不能改；生产加载缺口见 docs/nb2-kanna-core.md。
+# kanna 源码不能改；这两个模块本仓库没有 vendor，用 sys.modules 桩补上。
 def _install_missing_sibling_stubs():
     multicq = types.ModuleType('hoshino.modules.multicq_send')
 
