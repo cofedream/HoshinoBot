@@ -1,5 +1,7 @@
 import asyncio
 import importlib
+import json
+import os
 import time
 from io import BytesIO
 
@@ -15,6 +17,14 @@ from . import _pcr_data
 
 logger = log.new_logger('chara', hoshino.config.DEBUG)
 UNKNOWN = 1000
+
+# 花名册运行时覆盖层。
+#
+# `_pcr_data.py` 是随仓库分发的基线数据，任何时候都不应被程序写入；
+# 每日从上游同步的新数据写到这个覆盖文件里，加载时叠加在基线之上。
+# 放在 ~/.hoshino 下，既不会污染 git 工作区，也不进版本管理。
+# 删除该文件即可完整回退到基线。
+OVERRIDE_PATH = os.path.expanduser('~/.hoshino/pcr_data.json')
 
 try:
     gadget_equip = R.img('priconne/gadget/equip.png').open()
@@ -34,8 +44,9 @@ class Roster:
 
     def update(self):
         importlib.reload(_pcr_data)
+        result = {'success': 0, 'duplicate': 0, 'override': False}
+        self._apply_override(result)
         self._roster.clear()
-        result = {'success': 0, 'duplicate': 0}
         for idx, names in _pcr_data.CHARA_NAME.items():
             for n in names:
                 n = util.normalize_str(n)
@@ -46,6 +57,33 @@ class Roster:
                     result['duplicate'] += 1
                     logger.warning(f'priconne.chara.Roster: 出现重名{n}于id{idx}与id{self._roster[n]}')
         return result
+
+    def _apply_override(self, result):
+        '''把 ~/.hoshino/pcr_data.json 叠加到内置基线之上
+
+        覆盖文件读写失败、结构不对、或数据量明显异常时一律忽略，
+        继续使用仓库内基线 —— 花名册不能因为一次坏同步就整体失效。
+        '''
+        if not os.path.isfile(OVERRIDE_PATH):
+            return
+        try:
+            with open(OVERRIDE_PATH, encoding='utf8') as f:
+                data = json.load(f)
+            names = {int(k): list(v) for k, v in data['CHARA_NAME'].items()}
+            profiles = {int(k): dict(v) for k, v in data['CHARA_PROFILE'].items()}
+            unavailable = set(data['UnavailableChara'])
+        except Exception as e:
+            logger.warning(f'pcr_data 覆盖层读取失败，回退到内置基线: {type(e).__name__} {e}')
+            return
+
+        if len(names) < 300:
+            logger.warning(f'pcr_data 覆盖层只有 {len(names)} 个角色，判定为异常，回退到内置基线')
+            return
+
+        _pcr_data.CHARA_NAME.update(names)
+        _pcr_data.CHARA_PROFILE.update(profiles)
+        _pcr_data.UnavailableChara.update(unavailable)
+        result['override'] = True
 
     def get_id(self, name):
         name = util.normalize_str(name)
