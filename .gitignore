@@ -24,6 +24,11 @@ hoshino/modules/umamusume
 hoshino/modules/pcrjjc3-tw
 _git/
 
+# 软链接进来的外部插件仓库（各自独立版本管理，不入本仓库）
+hoshino/modules/kanna_connection_redive_2
+hoshino/modules/pcr-account
+hoshino/modules/pcr-query
+
 # log
 log/
 
