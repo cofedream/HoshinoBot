@@ -59,8 +59,15 @@ async def switch_service(session: CommandSession, turn_on: bool):
                 sv = svs[name]
                 u_priv = priv.get_user_priv(session.ctx)
                 if u_priv >= sv.manage_priv:
-                    sv.set_enable(group_id) if turn_on else sv.set_disable(group_id)
-                    succ.append(name)
+                    ok = (sv.set_enable(group_id) if turn_on
+                          else sv.set_disable(group_id))
+                    if ok is False:
+                        # DISABLED_SERVICES 里的服务，群内无权自行打开
+                        await session.send(
+                            f'{name} 已在机器人配置中硬关闭，无法{action_tip}',
+                            at_sender=True)
+                    else:
+                        succ.append(name)
                 else:
                     try:
                         await session.send(f'权限不足！{action_tip}{name}需要：{sv.manage_priv}，您的：{u_priv}\n{PRIV_TIP}', at_sender=True)
@@ -87,6 +94,8 @@ async def switch_service(session: CommandSession, turn_on: bool):
         if name not in svs:
             session.finish(f'未找到服务：{name}')
         sv = svs[name]
+        if turn_on and sv.disabled_by_config:
+            session.finish(f'服务{name}已在机器人配置中硬关闭，无法启用')
         succ = []
         for gid in group_ids:
             try:

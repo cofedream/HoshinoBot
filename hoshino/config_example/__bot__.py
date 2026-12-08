@@ -46,3 +46,12 @@ MODULES_ON = {
     # 'kanna_connection_redive_2',
     # 'pcr-query',
 }
+
+# 硬关闭的服务（填 Service 名，见「服务列表 -a」）
+# 与群内的「启用/禁用」不同：这里列出的服务
+#   1) 不注册定时任务（调度器里根本没有那条 job，不是靠广播空转）；
+#   2) 不响应任何消息/命令；
+#   3) 群管理员发「启用 xxx」会被拒绝，且不会出现在帮助面板里。
+# 只有改这里并重启才能解开，属于部署方的锁。
+# 例：DISABLED_SERVICES = {'pcr-arena-reminder-tw', 'pcr-arena-reminder-jp'}
+DISABLED_SERVICES = set()

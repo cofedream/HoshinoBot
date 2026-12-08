@@ -105,6 +105,18 @@ def _save_service_config(service):
 # ------------------------------------------------------------------ 注册表
 
 
+def _config_disabled_services() -> set:
+    """``hoshino.config.DISABLED_SERVICES`` 里的服务名（配置层硬关闭）。
+
+    与 ``~/.hoshino/service_config/<name>.json`` 的分群开关是两套东西：
+    分群开关只决定「哪个群收消息」，且群管理员随时能再打开；这里列出的服务
+    **不注册定时任务**，``set_enable`` 也直接拒绝，属于部署方才能解开的锁。
+    """
+    config_module = getattr(hoshino, 'config', None)
+    names = getattr(config_module, 'DISABLED_SERVICES', ()) or ()
+    return {str(name) for name in names}
+
+
 def _name_tuple(value) -> Tuple[str, ...]:
     if value is None:
         return ()
@@ -340,6 +352,15 @@ class Service:
 
         self.logger = log.new_logger(name, hoshino.config.DEBUG)
 
+        # 配置层硬关闭：job 不注册、群内启用被拒（见 _config_disabled_services）
+        self.disabled_by_config = self.name in _config_disabled_services()
+        if self.disabled_by_config:
+            # 不出现在帮助面板/服务列表，避免「看得见却开不了」
+            self.visible = False
+            self.logger.warning(
+                f'Service {self.name} 命中 DISABLED_SERVICES：不注册定时任务，'
+                f'群内启用请求会被拒绝')
+
         assert self.name not in _loaded_services, \
             f'Service name "{self.name}" already exist!'
         _loaded_services[self.name] = self
@@ -358,10 +379,16 @@ class Service:
         return _service_bundle
 
     def set_enable(self, group_id):
+        if self.disabled_by_config:
+            self.logger.warning(
+                f'Service {self.name} 已在 DISABLED_SERVICES 中硬关闭，'
+                f'忽略群 {group_id} 的启用请求')
+            return False
         self.enable_group.add(group_id)
         self.disable_group.discard(group_id)
         _save_service_config(self)
         self.logger.info(f'Service {self.name} is enabled at group {group_id}')
+        return True
 
     def set_disable(self, group_id):
         self.enable_group.discard(group_id)
@@ -369,8 +396,11 @@ class Service:
         _save_service_config(self)
         self.logger.info(
             f'Service {self.name} is disabled at group {group_id}')
+        return True
 
     def check_enabled(self, group_id):
+        if self.disabled_by_config:
+            return False
         return bool((group_id in self.enable_group)
                     or (self.enable_on_default
                         and group_id not in self.disable_group))
@@ -602,6 +632,13 @@ class Service:
 
     def scheduled_job(self, *args, **kwargs) -> Callable:
         def deco(func: Callable) -> Callable:
+            if self.disabled_by_config:
+                # 不注册 = 调度器里根本没有这条 job，不是靠 broadcast 空转
+                self.logger.info(
+                    f'Service {self.name} 硬关闭，跳过注册定时任务 '
+                    f'{func.__name__}')
+                return func
+
             @wraps(func)
             async def wrapper():
                 try:

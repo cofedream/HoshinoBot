@@ -236,6 +236,7 @@ cp hoshino/config_example/*.py hoshino/config/
 - `BLACK_LIST` / `WHITE_LIST`：同样填 vuin。
 - `MODULES_ON`：默认启用 `botmanage`、`dice`、`groupmaster`、`pcrclanbattle`、`priconne`。其中 `pcrclanbattle` 和 `groupmaster/anti_abuse.py` 在当前适配下会加载失败（见第 6 步），不影响其它功能；不需要会战管理就把 `pcrclanbattle` 注释掉。
 - `RES_DIR`：默认 `./res/`，没有图片资源也能跑，只是图片类功能会降级。
+- `DISABLED_SERVICES`：硬关闭的服务名集合（填 Service 名，见「服务列表 -a」）。与群内「启用/禁用」不同，这里列出的服务**不注册定时任务**、不响应消息、群管理员也无法启用，且不出现在帮助面板里；只有改这里并重启才能解开。默认空集合。
 - `DEBUG`：生产环境保持 `False`。
 
 > 不要移动/重命名整个 `config_example` 目录；`hoshino/config/__init__.py` 已经在仓库里，复制 `.py` 即可。

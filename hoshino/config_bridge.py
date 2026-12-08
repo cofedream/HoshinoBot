@@ -48,6 +48,9 @@ DEFAULTS: dict[str, Any] = {
     'RES_DIR': './res/',
     'RES_URL': 'http://127.0.0.1:5000/static/',
     'MODULES_ON': set(),
+    # 硬关闭的服务名集合：既不注册定时任务，也不响应群内「启用」。
+    # 与 Service 的分群开关（service_config/*.json）是两套东西，见 hoshino/service.py。
+    'DISABLED_SERVICES': set(),
 }
 
 

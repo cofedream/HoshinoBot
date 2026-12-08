@@ -73,6 +73,9 @@ config.RES_DIR = RES
 config.RES_PROTOCOL = os.environ.get('HOSHINO_TEST_RES_PROTOCOL', 'file')
 config.RES_URL = 'http://127.0.0.1:5000/static/'
 config.DEBUG = False
+# 实例配置可能硬关闭了某些服务（DISABLED_SERVICES）；本文件的用例锁的是
+# 「服务全开」时的注册与广播行为，所以这里固定为空，不读部署方的锁。
+config.DISABLED_SERVICES = set()
 
 SELF_ID = 4011264549
 GROUP_VUIN = 800001
