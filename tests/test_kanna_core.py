@@ -101,13 +101,14 @@ from hoshino.compat.event import (
 )
 from hoshino.compat.exception import CQHttpError, FinishedException
 from hoshino.compat.message import Message
-from hoshino.modules.kanna_connection_redive_2 import clanbattle, login, member
+# 账号与登录已迁出 kanna（kanna 的 login.py / client/ 已删除，绑定/查看/解绑
+# 由 pcr-account 插件注册），这里只 import kanna 仍自有的模块。
+from hoshino.modules.kanna_connection_redive_2 import clanbattle
 from hoshino.modules.kanna_connection_redive_2.basedata import NoticeType
 from hoshino.modules.kanna_connection_redive_2.database import dal as kdal
-from hoshino.modules.kanna_connection_redive_2.database.models import (
-    Account,
-    NoticeCache,
-)
+from hoshino.modules.kanna_connection_redive_2.database.models import NoticeCache
+from pcr_account.runtime import configure_service, get_service
+from pcr_account.settings import AccountSettings
 
 SELF_ID = 4011264549
 BOT_OPENID = 'AAAABBBBCCCCDDDDEEEEFFFF00001111'
@@ -226,19 +227,26 @@ def make_self_mention():
 
 
 async def use_temp_db(tmpdir):
-    """把模块级 pcr_sqla 单例重定向到临时库；绝不触碰真实 data.db。"""
+    """把 kanna 的 pcr_sqla 与 pcr-account 的账号库一起指向临时目录。
+
+    kanna 只建自己的业务表（会战/BOX/助战），账号库归 pcr-account 的进程级
+    单例；这里把它一并指到临时目录，避免测试写真实的 ``~/.pcr_account``。
+    """
     fresh = kdal.SQALA(str(Path(tmpdir) / 'data.db'))
     kdal.pcr_sqla.engine = fresh.engine
     kdal.pcr_sqla.async_session = fresh.async_session
     kdal.pcr_sqla.url = fresh.url
     await kdal.pcr_sqla.create_all()
     assert str(fresh.url) in kdal.pcr_sqla.url
+    accounts = configure_service(
+        AccountSettings(data_dir=Path(tmpdir) / 'pcr_account'))
+    await accounts.init()
     return kdal.pcr_sqla
 
 
 async def seed_account(user_id, *, viewer_id=12345, name='测试员'):
-    await kdal.pcr_sqla.add_account(user_id, {
-        'user_id': user_id,
+    """经 pcr-account 写账号：kanna 侧已无账号表，只经 get_ready_service 读。"""
+    await get_service().store.add_account(user_id, {
         'platform': 0,
         'viewer_id': viewer_id,
         'name': name,
@@ -329,12 +337,13 @@ print('LOAD=' + json.dumps(result, ensure_ascii=False))
 
     assert data['loaded'] == ['kanna_connection_redive_2']
     assert data['failed'] == []
-    # login.py 的 CommandSession 命令
+    # kanna 现在一条 CommandSession 命令都不注册：账号的绑定/查看/解绑/切换
+    # 默认账号已迁到 pcr-account 插件（那个插件不在本文件的加载集合里）。
     for name in ('绑定账号', 'B绑定账号', '渠绑定账号', '台绑定账号',
                  '查看绑定账号', '解绑账号', '切换默认账号'):
-        assert name in data['commands']
+        assert name not in data['commands']
     # Service 触发器：prefix/fullmatch 进 trie；预约/挂树 是 on_rex。
-    for prefix in ('合刀', '查树', '成员管理帮助', '出刀监控', '状态', '预约表'):
+    for prefix in ('合刀', '查树', '出刀监控', '状态', '预约表'):
         assert prefix in data['prefixes']
     for pattern in ('预约', '(上|挂)树'):
         assert any(pattern in rex for rex in data['rexes']), pattern
@@ -372,12 +381,8 @@ async def main():
     await run('查树', 8, label='查树（挂树后）')
     await run('下树', 9)
     await run('查树', 10, label='查树（下树后）')
-    await run('查看绑定账号', 11, label='查看绑定账号（绑定前）')
-    await run('绑定账号帮助', 12)
-    await run('成员管理帮助', 13)
-    await run('绑定本群公会', 14)
-    await run('账号权限变更 1', 15)
-    await run('退出公会 800001', 16)
+    # 账号类指令（绑定/查看/解绑、成员管理）随 login.py / member 一起迁出
+    # kanna，由 pcr-account 插件负责；kanna 只剩会战与监控自己的命令。
     await run('状态', 17)
 
     # 出刀监控：不登录游戏，只验证命令链与消息。
@@ -399,27 +404,6 @@ async def main():
     await run('出刀监控', 18)
     clanbattle.clanbattle_info.pop(800001, None)
     await run('取消出刀监控', 19)
-
-    # 绑定账号：B 站帐密路径，get_access_key / query / check_client 全部打桩。
-    class FakeLoadIndex:
-        class user_info:
-            viewer_id = 67890
-            user_name = '新号'
-
-    async def fake_get_access_key(account, password, qq_id):
-        return ('bili_uid', 'bili_access_key')
-
-    async def fake_query_account(account, is_force=False):
-        return object()
-
-    async def fake_check_client(client):
-        return FakeLoadIndex()
-
-    login.get_access_key = fake_get_access_key
-    login.query = fake_query_account
-    login.check_client = fake_check_client
-    await run('绑定账号 bili_user bili_pass', 20, to_me=True)
-    await run('查看绑定账号', 21, label='查看绑定账号（绑定后）')
 
     print('MATRIX=' + json.dumps(results, ensure_ascii=False))
 
@@ -443,17 +427,9 @@ asyncio.run(main())
     assert '3王树上目前有1人' in joined('查树（挂树后）')
     assert '下树成功' in joined('下树')
     assert '目前树上空空如也' in joined('查树（下树后）')
-    assert '测试员' in joined('查看绑定账号（绑定前）')
-    assert '绑定账号' in joined('绑定账号帮助')
-    assert '绑定本群公会' in joined('成员管理帮助')
-    assert '绑定本群公会成功' in joined('绑定本群公会')
-    assert '修改成功' in joined('账号权限变更 1')
-    assert '退出公会成功' in joined('退出公会 800001')
     assert '未查询到本群当前进度' in joined('状态')
     assert '开始监控中' in joined('出刀监控')
     assert '本群未曾开过出刀监控' in joined('取消出刀监控')
-    assert '绑定成功' in joined('绑定账号 bili_user bili_pass')
-    assert '新号' in joined('查看绑定账号（绑定后）')
 
     # 关键命令的 ok 都是 True：没有任何命令把异常抛到分发器之外。
     for text, entry in data.items():
@@ -500,8 +476,8 @@ async def main():
             self_id=SELF_ID,
         )
 
-    # 1) 查看绑定账号：kanna 用 ev.user_id 查 account.user_id。
-    event = adapt('查看绑定账号', 'ROBOT1.0_sql_1')
+    # 1) adapter 层产出的 user_id / group_id 必须是 int vuin。
+    event = adapt('预约 2 3 留言', 'ROBOT1.0_sql_1')
     assert event['user_id'] == user_vuin
     assert event['group_id'] == group_vuin
     assert isinstance(event['user_id'], int)
@@ -510,13 +486,8 @@ async def main():
     assert int(event['group_id']) == group_vuin
     bot.sent.clear()
     assert await dispatcher.dispatch(bot, event) is True
-    replies = [text_of(params['message']) for api, params in bot.sent
-               if api == 'send_to_group']
-    assert '身份测试' in replies[0]
 
     # 2) 预约：写 NoticeCache，user_id / group_id 必须仍是 int vuin。
-    event = adapt('预约 2 3 留言', 'ROBOT1.0_sql_2')
-    assert await dispatcher.dispatch(bot, event) is True
     rows = await kdal.pcr_sqla.get_notice(
         NoticeType.subscribe.value, group_vuin, 2)
     assert len(rows) == 1
@@ -528,10 +499,12 @@ async def main():
     assert int(row.user_id) == user_vuin
     assert int(row.group_id) == group_vuin
 
-    # 3) account.user_id 与 idmap 一致，且能反查 openid。
-    accounts = await kdal.pcr_sqla.query_account(user_vuin)
+    # 3) 账号行的 user_id 也是同一个 int vuin。账号库已归 pcr-account，
+    #    这里直接查它的 store，不再经 kanna 的 DAL。
+    accounts = await get_service().store.query_account(user_vuin)
     assert len(accounts) == 1
     assert accounts[0].user_id == user_vuin
+    assert type(accounts[0].user_id) is int
     assert store.vuin_to_openid(user_vuin) == USER_OPENID
     assert store.vuin_to_openid(group_vuin) == GROUP_OPENID
 
@@ -705,20 +678,19 @@ asyncio.run(main())
 
 
 def test_upload_group_file_is_unavailable_without_crashing(run_kanna):
+    """兼容层的「不可用」兜底：不吞异常、不假装成功、不硬调不存在的 API。
+
+    kanna 侧原先的触发点（``导出原始box`` 上传群文件）已随 support_query
+    改版移除，所以这里直接打 ``bot.call_action``，锁的是兜底本身的行为。
+    """
     code = r'''
 from hoshino import HoshinoBot
 from hoshino.bot_api import install_bot_api_fallbacks
-from hoshino.modules.kanna_connection_redive_2 import support_query
 
 async def main():
     tmp = Path(tempfile.mkdtemp())
     await use_temp_db(str(tmp))
     await seed_account(700001, viewer_id=12345, name='测试员')
-
-    # 导出原始box 会写 resource/data/temp；重定向到临时目录，绝不写外部仓库。
-    (tmp / 'temp').mkdir()
-    support_query.FilePath = types.SimpleNamespace(
-        data=types.SimpleNamespace(value=tmp))
 
     store = FakeStore({700001: 'USER', 800001: 'GROUP'})
     install_bot_api_fallbacks()
@@ -732,20 +704,23 @@ async def main():
 
     bot._call_api = call_api
     warnings = collect_logs('hoshino.bot_api')
-    dispatcher = msghandler.MessageDispatcher(bot=bot)
-    ok = await dispatcher.dispatch(bot, make_event('导出原始box', 950))
+    apis = []
 
-    replies = [text_of(params['message']) for api, params in bot.sent
-               if api == 'send_to_group']
-    apis = [api for api, params in bot.sent]
+    # 先登记一条入站事件的 msg_id：这样「不可用」提示能走被动回复槽发出去，
+    # 否则会被主动消息闸门按配额丢掉（那是另一套语义，本用例不测）。
+    bot.remember_event(make_event('导出原始box', 950))
 
-    # 直接调用 API 也要给出“不可用”，而不是静默失败。
+    # 上传群文件：直接调用也要给出“不可用”，而不是静默失败。
     direct = None
     try:
         await bot.call_action(action='upload_group_file', group_id=800001,
                               name='x.json', file=str(tmp / 'x.json'))
     except FinishedException as exc:
         direct = type(exc).__name__
+
+    # 用户可见的「不可用」是提示消息，异常只带 action 名。
+    replies = [text_of(params['message']) for api, params in bot.sent
+               if api in ('send_to_group', 'send_to_c2c')]
 
     # 退群能力：不调用不存在的 adapter API，抛兼容层 CQHttpError。
     leave = None
@@ -754,14 +729,14 @@ async def main():
     except CQHttpError as exc:
         leave = type(exc).__name__
 
+    apis = [api for api, params in bot.sent]
+
     print('UPLOAD=' + json.dumps({
-        'ok': ok,
-        'replies': replies,
-        'apis': apis,
         'direct': direct,
+        'replies': replies,
         'leave': leave,
+        'apis': apis,
         'warnings': [line for line in warnings if 'upload_group_file' in line],
-        'file_written': (tmp / 'temp' / 'box_700001.json').is_file(),
     }, ensure_ascii=False))
 
 
@@ -771,12 +746,10 @@ asyncio.run(main())
     assert result.returncode == 0, result.stderr
     data = _marker(result.stdout, 'UPLOAD')
 
-    assert data['ok'] is True
-    assert any('不可用' in reply for reply in data['replies'])
-    assert not any('已上传' in reply for reply in data['replies'])
-    assert 'upload_group_file' not in data['apis']
     assert data['direct'] == 'FinishedException'
+    assert any('不可用' in reply for reply in data['replies']), data['replies']
+    assert not any('已上传' in reply for reply in data['replies'])
     assert data['leave'] == 'CQHttpError'
+    assert 'upload_group_file' not in data['apis']
     assert 'set_group_leave' not in data['apis']
     assert data['warnings']
-    assert data['file_written'] is True

@@ -43,11 +43,12 @@ pytestmark = pytest.mark.skipif(
 
 SELF_ID = 4011264549
 
-#: 真实注册的 6 个 `@nonebot.on_startup`，顺序 = kanna 模块 import 顺序。
-#: 票面写 8 个不准：`jjckiller/query_jjc.py` 的钩子不注册（该模块从未被 import）。
+#: 真实注册的 5 个 `@nonebot.on_startup`，顺序 = kanna 模块 import 顺序。
+#: 票面写 8 个不准；`jjckiller/query_jjc.py` 的钩子不注册（该模块从未被 import）。
+#: 账号/登录迁到 pcr-account 后，kanna 只剩 `bootstrap.init_database` 一个建表钩子
+#: （`client.apiclient.init` 与 `login.init_database` 已随 client/、login.py 删除）。
 EXPECTED_STEPS = [
-    'kanna_connection_redive_2.client.apiclient.init',
-    'kanna_connection_redive_2.login.init_database',
+    'kanna_connection_redive_2.bootstrap.init_database',
     'kanna_connection_redive_2.clanbattle.start_loop_handle',
     'kanna_connection_redive_2.clanbattle.announce_restart_monitor_exit',
     'kanna_connection_redive_2.clanbattle.refresh_record',
@@ -182,8 +183,15 @@ def make_event(text, message_id, *, user_id=700001, group_id=800001,
 
 
 async def seed_account(user_id, *, viewer_id=12345, name='测试员'):
-    await kdal.pcr_sqla.add_account(user_id, {
-        'user_id': user_id,
+    """账号库已归 pcr-account：经它的进程级单例写，kanna 只读。
+
+    本文件的 HOME 指向 tmp_path，``PCR_ACCOUNT_DATA_DIR`` 未设时它的默认库
+    落在临时 HOME 下，不会碰到真实的 ``~/.pcr_account``。
+    """
+    from pcr_account.runtime import get_ready_service
+
+    service = await get_ready_service()
+    await service.store.add_account(user_id, {
         'platform': 0,
         'viewer_id': viewer_id,
         'name': name,
@@ -237,7 +245,7 @@ def _marker(stdout: str, name: str):
 # ------------------------------------------------------- 盘点真实 startup 钩子
 
 
-def test_kanna_registers_six_startup_hooks_in_dependency_order(run_kanna):
+def test_kanna_registers_five_startup_hooks_in_dependency_order(run_kanna):
     code = r'''
 print('STEPS=' + json.dumps([step.name for step in startup.list_steps()]))
 '''
@@ -245,15 +253,18 @@ print('STEPS=' + json.dumps([step.name for step in startup.list_steps()]))
     assert result.returncode == 0, result.stderr
 
     steps = _marker(result.stdout, 'STEPS')
-    # 票面写 8 个；实际只有 6 个。多余的钩子不能凭空出现。
+    # 票面写 8 个；实际只有 5 个。多余的钩子不能凭空出现。
     assert steps == EXPECTED_STEPS
-    assert len(steps) == 6
+    assert len(steps) == 5
     # `jjckiller/query_jjc.py` 的钩子不在列：该模块没有被 import。
     assert not any('query_jjc' in name for name in steps)
     # 依赖顺序：建表在写库的 refresh_record 之前；两个后台池最后各自启动。
-    assert steps.index('kanna_connection_redive_2.login.init_database') < \
+    assert steps.index('kanna_connection_redive_2.bootstrap.init_database') < \
         steps.index('kanna_connection_redive_2.clanbattle.refresh_record')
     assert steps[-1] == 'kanna_connection_redive_2.jjckiller.start_loop_handle'
+    # 已迁出 kanna 的两个钩子不能再回来（否则说明 login/client 被恢复了一半）。
+    assert not any('login.init_database' in name or 'apiclient.init' in name
+                   for name in steps)
 
 
 # ------------------------------------------------- 按序执行、幂等与 ready 日志
@@ -322,12 +333,17 @@ asyncio.run(main())
     # 每一步都有带序号/名字的日志：顺序错了看日志就能定位到第几步。
     logs = data['logs']
     for index, name in enumerate(EXPECTED_STEPS, start=1):
-        assert any(line.startswith(f'startup [{index}/6] {name}') for line in logs), name
+        assert any(line.startswith(f'startup [{index}/5] {name}') for line in logs), name
     assert any(line.startswith('kanna ready') for line in logs)
-    assert data['jobs'] == ['refresh_boss_info', 'refresh_record']
+    # 3 条定时任务：BOSS 信息、出刀记录、BOX 缓存自动刷新。
+    assert data['jobs'] == ['auto_refresh_box_cache', 'refresh_boss_info',
+                            'refresh_record']
     assert data['pool_loops'] == {'clanbattle': 1, 'arena': 1}
-    assert data['db_tables'] == data['expected_tables'], 'login.init_database 没有建表'
-    assert 'account' in data['db_tables'] and 'clanbattlemember' in data['db_tables']
+    assert data['db_tables'] == data['expected_tables'], \
+        'bootstrap.init_database 没有建表'
+    # 账号表已归 pcr-account（它自己的 @on_startup 建），kanna 只剩业务表。
+    assert 'recorddao' in data['db_tables'] and 'noticecache' in data['db_tables']
+    assert 'account' not in data['db_tables'], '账号表不该再由 kanna 建'
     assert not data['monitor_path_exists'], '启动不应写监控登记'
 
     # 幂等：第二次调用不重跑钩子（不新增后台任务）。
@@ -356,7 +372,7 @@ async def main():
     async def injected_later():
         reached.append('later')
 
-    # 插在 login.init_database 之后：前面的真实步骤照常跑，后面的必须被阻断。
+    # 插在 bootstrap.init_database 之后：前面的真实步骤照常跑，后面的必须被阻断。
     service._startup_funcs.insert(2, (None, injected_fail))
     service._startup_funcs.append((None, injected_later))
 
@@ -397,13 +413,13 @@ asyncio.run(main())
     assert data['reached'] == ['fail']
     assert data['completed'] == EXPECTED_STEPS[:2]
     assert data['failed_step'] == '__main__.injected_fail'
-    # 6 个真实钩子 + 注入失败 + 注入后续 = 8 步；失败在第 3 步，剩 5 步。
-    assert failure['remaining'] == 5
+    # 5 个真实钩子 + 注入失败 + 注入后续 = 7 步；失败在第 3 步，剩 4 步。
+    assert failure['remaining'] == 4
 
     logs = data['logs']
-    assert any(line.startswith('startup [3/8] __main__.injected_fail 失败')
+    assert any(line.startswith('startup [3/7] __main__.injected_fail 失败')
                for line in logs)
-    assert any(line.startswith('startup [3/8] __main__.injected_fail ...')
+    assert any(line.startswith('startup [3/7] __main__.injected_fail ...')
                for line in logs)
     assert not any('kanna ready' in line for line in logs)
 
@@ -459,8 +475,8 @@ asyncio.run(main())
 
     assert data['running_before'] is True
     assert data['running_after'] is False
-    # 启动期间创建的 4 个常驻后台任务（2 个 pool + 2 个统计重置）。
-    assert len(data['bg_before']) >= 4, data['bg_before']
+    # 启动期间创建的常驻后台任务：clanbattle / jjckiller 两个后台池各 1 个。
+    assert len(data['bg_before']) >= 2, data['bg_before']
     assert data['bg_after'] == 0
     assert data['exclusive']['ok'] is True, data['exclusive']
     assert data['residue'] == [], data['residue']
