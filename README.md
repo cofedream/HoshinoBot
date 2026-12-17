@@ -348,7 +348,8 @@ git clone https://github.com/SonderXiaoming/convert2img
 
 - `pcr-query`：先复制 `config.json.example` 为 `config.json` 并填 `SESSDATA`，首次用超管发 `刷新公会总表`；它和 `pcrjjc2` 都注册 `查公会`，不要同时启用。
 - `kanna`：需要绑定游戏账号后才能用出刀/合刀/BOX；`multicq_send`、`convert2img` 只作为依赖存在，不要加入 `MODULES_ON`。
-- 这两个模块会用到主动消息/私聊，群主侧要按第 1 步打开对应开关。
+- `autopcr`（自动清日常）：独立仓库软链到 `hoshino/modules/autopcr` 后加入 `MODULES_ON`。它会在 `AUTOPCR_SERVER_PORT`（默认 13200）自起 Web 服务提供登录/验证码/配置日常，依赖安装与环境变量见 `autopcr/README.md`。
+- 这几个模块会用到主动消息/私聊，群主侧要按第 1 步打开对应开关。
 
 ### 10. 官方平台限制（必读）
 
