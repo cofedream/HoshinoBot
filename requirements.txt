@@ -14,6 +14,9 @@
 
 nonebot2==2.5.0
 nonebot-adapter-qq==1.7.4
+# nonebot-adapter-qq 要求 cryptography>=43.0.3,<49.0.0；autopcr 的 gtlv 0.1.3 只要求
+# >=41，钉在 <49 内可同时满足二者（实测 48.0.1）。升级 adapter-qq 放宽上限后再评估提升。
+cryptography==48.0.1
 
 # driver（~httpx+~websockets）与配置桥的直接依赖
 # 带 socks 支持：交互 shell 常见 ALL_PROXY=socks5://…，需要 socksio
