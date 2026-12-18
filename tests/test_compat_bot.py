@@ -534,17 +534,36 @@ async def test_multiple_images_count_against_quota(proxy, api, caplog):
 # ------------------------------------------------------------------ at_sender
 
 
+def markdown_text(params):
+    segments = params['message']['markdown']
+    assert len(segments) == 1, segments
+    return segments[0].data['markdown'].content
+
+
 @async_test
-async def test_at_sender_renders_mention_openid(proxy, api):
-    ev = make_event()
+async def test_at_sender_uses_real_markdown_mention_in_group(proxy, api):
+    ev = make_event(nickname='测试员')
 
     await proxy.send(ev, '查卡', at_sender=True)
 
-    adapter_message = api.sends()[0]['message']
-    mentions = adapter_message['mention_user']
-    assert len(mentions) == 1
-    assert mentions[0].data['user_id'] == USER_OPENID
-    assert '查卡' in str(adapter_message)
+    params = api.sends()[0]
+    assert not params['message']['mention_user'], (
+        '旧 <@openid> 文本协议已弃用，必须走 Markdown 的 qqbot-at-user')
+    assert markdown_text(params) == f'<qqbot-at-user id="{USER_OPENID}" /> 查卡'
+
+
+@async_test
+async def test_at_sender_with_image_falls_back_to_nickname(proxy, api):
+    ev = make_event(nickname='测试员')
+    message = Message([MessageSegment.text('结果'),
+                       MessageSegment.image(IMAGE_URL_1)])
+
+    await proxy.send(ev, message, at_sender=True)
+
+    params = api.sends()[0]
+    assert not params['message']['markdown']
+    assert not params['message']['mention_user']
+    assert str(params['message']).startswith('测试员 结果')
 
 
 @async_test
@@ -557,35 +576,98 @@ async def test_at_sender_in_private_falls_back_to_nickname(proxy, api):
     assert len(sends) == 1
     adapter_message = sends[0]['message']
     assert not adapter_message['mention_user']
+    assert not adapter_message['markdown']
     assert str(adapter_message).startswith('小明')
 
 
 @async_test
-async def test_at_sender_falls_back_when_mention_unresolvable(
-        ledger, api, caplog):
-    store = FakeStore({USER_VUIN: None})
+async def test_at_sender_without_openid_falls_back_to_nickname(ledger, api, caplog):
+    store = FakeStore(mapping={USER_VUIN: None})
     proxy = BotProxy(store=store, ledger=ledger)
     proxy._call_api = api
     caplog.set_level(logging.WARNING, logger='hoshino.compat.bot')
-    ev = make_event(nickname='小明')
+    ev = make_event(nickname='测试员')
 
     await proxy.send(ev, '查卡', at_sender=True)
 
     adapter_message = api.sends()[0]['message']
     assert not adapter_message['mention_user']
-    assert str(adapter_message).startswith('小明')
+    assert str(adapter_message) == '测试员 查卡'
+    assert USER_OPENID not in str(adapter_message)
+
+
+@async_test
+async def test_at_sender_without_openid_or_nickname_sends_plain_text(
+        ledger, api, caplog):
+    store = FakeStore(mapping={USER_VUIN: None})
+    proxy = BotProxy(store=store, ledger=ledger)
+    proxy._call_api = api
+    caplog.set_level(logging.WARNING, logger='hoshino.compat.bot')
+    ev = make_event(nickname='')
+
+    await proxy.send(ev, '查卡', at_sender=True)
+
+    adapter_message = api.sends()[0]['message']
+    assert not adapter_message['mention_user']
+    assert str(adapter_message) == '查卡'
     assert caplog.records
 
 
 @async_test
-async def test_outbound_at_segment_vuin_is_converted_to_openid(proxy, api):
+async def test_outbound_at_segment_becomes_markdown_mention(proxy, api):
     ev = make_event()
     message = Message([MessageSegment.at(OTHER_VUIN), MessageSegment.text(' 你好')])
 
     await proxy.send(ev, message)
 
+    params = api.sends()[0]
+    assert not params['message']['mention_user']
+    assert markdown_text(params) == \
+        f'<qqbot-at-user id="{OTHER_OPENID}" /> 你好'
+
+
+@async_test
+async def test_outbound_at_with_image_is_dropped_with_warning(proxy, api, caplog):
+    caplog.set_level(logging.WARNING, logger='hoshino.compat.bot')
+    ev = make_event()
+    message = Message([MessageSegment.at(OTHER_VUIN),
+                       MessageSegment.text('看图'),
+                       MessageSegment.image(IMAGE_URL_1)])
+
+    await proxy.send(ev, message)
+
+    params = api.sends()[0]
+    assert not params['message']['markdown']
+    assert not params['message']['mention_user']
+    assert OTHER_OPENID not in str(params['message'])
+    assert any('at 段' in rec.message for rec in caplog.records)
+
+
+@async_test
+async def test_outbound_at_unknown_vuin_is_dropped(proxy, api, caplog):
+    caplog.set_level(logging.WARNING, logger='hoshino.compat.bot')
+    ev = make_event()
+    message = Message([MessageSegment.at(999999), MessageSegment.text(' 你好')])
+
+    await proxy.send(ev, message)
+
     adapter_message = api.sends()[0]['message']
-    assert adapter_message['mention_user'][0].data['user_id'] == OTHER_OPENID
+    assert not adapter_message['mention_user']
+    assert not adapter_message['markdown']
+    assert str(adapter_message) == ' 你好'
+    assert any('999999' in rec.message for rec in caplog.records)
+
+
+@async_test
+async def test_outbound_at_all_degrades_to_plain_text(proxy, api):
+    ev = make_event()
+    message = Message([MessageSegment.at('all'), MessageSegment.text(' 通知')])
+
+    await proxy.send(ev, message)
+
+    adapter_message = api.sends()[0]['message']
+    assert not adapter_message['mention_everyone']
+    assert str(adapter_message) == '@全体成员  通知'
 
 
 @async_test

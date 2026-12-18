@@ -192,6 +192,8 @@ def segments(params):
             out.append(('text', segment.data.get('text', '')))
         elif segment.type == 'mention_user':
             out.append(('mention_user', segment.data.get('user_id')))
+        elif segment.type == 'markdown':
+            out.append(('markdown', segment.data['markdown'].content))
         else:
             out.append((segment.type, str(segment.data)[:120]))
     return out
@@ -199,7 +201,7 @@ def segments(params):
 
 def text_of(params):
     return ''.join(value for kind, value in segments(params)
-                   if kind == 'text')
+                   if kind in ('text', 'markdown'))
 
 
 def image_count(params):
@@ -261,14 +263,16 @@ def test_priconne_plugins_load_and_register_services(run_python, tmp_path):
 
 GACHA_COMMANDS = r'''
 async def main():
-    # 十连：文本 + 合成图必须同一条消息；at_sender 走 mention_user。
+    # 十连：文本 + 合成图必须同一条消息；含图消息不能走 Markdown 真 @，回退昵称前缀。
     handled, sent = await run('十连')
     assert handled is True
     assert len(sent) == 1, sent
     message = segments(sent[0])
     kinds = [kind for kind, _ in message]
-    assert 'mention_user' in kinds, message
+    assert 'mention_user' not in kinds, message
     assert 'file_image' in kinds, message
+    assert any(kind == 'text' and value.startswith('测试 ')
+               for kind, value in message), message
     assert any(kind == 'text' and '素敵な仲間が増えますよ！' in value
                for kind, value in message), message
     assert sent[0].get('msg_id'), sent[0]
@@ -543,8 +547,9 @@ async def main():
     assert len(sent) == 1, [segments(item) for item in sent]
     assert image_count(sent[0]) >= 1, segments(sent[0])
     kinds = [kind for kind, _ in segments(sent[0])]
-    assert 'mention_user' in kinds, segments(sent[0])
+    assert 'mention_user' not in kinds, segments(sent[0])
     confirm_text = text_of(sent[0])
+    assert '11112222333344445555666677778888' not in confirm_text
     assert '确认上传' in confirm_text, confirm_text
     assert '取消' in confirm_text, confirm_text
 

@@ -9,6 +9,7 @@
 - 图片 / 语音：``http(s)`` 走 URL 段；``file://``、裸路径与 ``base64://``
   走 ``file_image`` / ``file_audio``（本地字节上传）；
 - ``at`` 走 ``mention_user``（``all`` 走 ``mention_everyone``）；
+- ``markdown`` 走 adapter 的 Markdown 段（官方群聊 ``msg_type=2``，用于真 @）；
 - 官方平台发不出的段（如 ``share``）抛 ``ValueError``，不静默丢弃；
 - 入站图片保留带 ``rkey`` 的 URL（rkey 会过期，调用方必须即时处理）；
 - 未识别的入站段退化为同名 CQ 段，避免整条事件因未知段崩掉。
@@ -49,6 +50,8 @@ def segment_to_adapter(segment: MessageSegment) -> AdapterMessageSegment:
         return AdapterMessageSegment.mention_user(target)
     if type_ == 'face':
         return AdapterMessageSegment.emoji(str(data['id']))
+    if type_ == 'markdown':
+        return AdapterMessageSegment.markdown(str(data.get('content', '')))
     if type_ == 'image':
         return _attachment_to_adapter('image', str(data['file']))
     if type_ == 'record':

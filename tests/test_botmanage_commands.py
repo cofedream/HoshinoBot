@@ -118,6 +118,16 @@ def group_sends():
         for name, params in api.calls
         if name == 'send_to_group'
     ]
+
+
+def sent_markdowns():
+    return [
+        seg.data['markdown'].content
+        for name, params in api.calls
+        if name == 'send_to_group'
+        for seg in params.get('message', ())
+        if seg.type == 'markdown'
+    ]
 '''
 
 GROUP_COMMANDS = r'''
@@ -170,13 +180,17 @@ async def main():
 
     api.calls.clear()
     assert await dispatcher.dispatch(bot, make_event('/启用 dice')) is True
-    assert any('已启用服务：dice' in text for text in sent_texts()), \
-        sent_texts()
+    markdowns = sent_markdowns()
+    assert any('已启用服务：dice' in text and
+               f'<qqbot-at-user id="{SU_OPENID}" />' in text
+               for text in markdowns), markdowns
 
     api.calls.clear()
     assert await dispatcher.dispatch(bot, make_event('/禁用 dice')) is True
-    assert any('已禁用服务：dice' in text for text in sent_texts()), \
-        sent_texts()
+    markdowns = sent_markdowns()
+    assert any('已禁用服务：dice' in text and
+               f'<qqbot-at-user id="{SU_OPENID}" />' in text
+               for text in markdowns), markdowns
 
     # 私聊里的 service_manage 分支：vuin 是 int，int(gid) 必须成立。
     api.calls.clear()

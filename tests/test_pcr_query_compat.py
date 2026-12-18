@@ -7,7 +7,7 @@ pcr-query 是外部仓库、不 import nonebot，只有 ``bot.finish`` / ``hoshi
 
 - ``查公会`` / ``搜公会`` / ``查排名`` / ``查名次`` 与各自的用法提示；
 - ``bot.finish``：一条回复、``FinishedException`` 被分发器吞掉、走被动回复；
-- ``详细查询图``：未配置游戏账号时走文字回退，且 ``at_sender=True`` 带 at 段；
+- ``详细查询图``：未配置游戏账号时走文字回退，且 ``at_sender=True`` 走 Markdown 的 ``qqbot-at-user`` 真 @；
 - ``刷新公会总表`` 的 ``priv.check_priv`` + 无 SESSDATA 拒绝；
 - 定时任务：模块里每个 ``@sv.scheduled_job`` 都真的注册进 APScheduler，
   cron 时刻正确，且「会战窗口外不抓」；
@@ -62,6 +62,7 @@ import asyncio
 import importlib
 import json
 import os
+import re
 import socket
 import sqlite3
 import time
@@ -171,13 +172,19 @@ async def send(text, user_id=USER_VUIN):
     images = []
     for params in sends:
         segments = params['message']
+        markdowns = [seg.data['markdown'].content for seg in segments
+                     if seg.type == 'markdown']
         texts.append(''.join(
-            seg.data.get('text', '') for seg in segments if seg.type == 'text'))
-        # adapter-qq 把 at 渲染成 mention_user（data 键 user_id），
-        # 兼容层内部也可能出现 nb1 形状的 at（data 键 qq）。
-        at_targets.append([
-            seg.data.get('user_id') or seg.data.get('qq')
-            for seg in segments if seg.type in ('mention_user', 'at')])
+            [seg.data.get('text', '') for seg in segments if seg.type == 'text']
+            + markdowns))
+        # adapter-qq 把 at 渲染成 mention_user（data 键 user_id）；
+        # 兼容层内部也可能出现 nb1 形状的 at（data 键 qq）；
+        # 群聊真 @ 走 Markdown 的 <qqbot-at-user id="openid" />。
+        at_targets.append(
+            [seg.data.get('user_id') or seg.data.get('qq')
+             for seg in segments if seg.type in ('mention_user', 'at')]
+            + [openid for md in markdowns
+               for openid in re.findall(r'<qqbot-at-user id="([^"]+)" />', md)])
         images.append([
             seg.data for seg in segments if seg.type == 'image'])
     return {

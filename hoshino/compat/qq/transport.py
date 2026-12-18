@@ -7,7 +7,8 @@
 - **身份**：事件里是 vuin，出站前换成 openid（``vuin_to_openid`` 只读）；
 - **被动回复**：用台账分配 ``msg_id`` / ``msg_seq``，配额耗尽转主动消息；
 - **主动消息**：先过 :class:`~hoshino.compat.qq.limits.ProactiveGate`；
-- **消息整形**：vuin→openid、reply 反查、``at_sender``、多图拆条、超长分片；
+- **消息整形**：reply 反查、at 段目标换 openid 并以 Markdown 真 @（纯文本群消息）、
+  ``at_sender`` 真 @（含媒体/私聊时退回昵称前缀）、多图拆条、超长分片；
 - **群查询/禁言/撤回**：adapter-qq 的 API 名与返回字段映射。
 
 传输层不自己持有 adapter bot：所有 API 调用都转给
@@ -220,8 +221,9 @@ class QQTransport:
         raw_hint = self._fresh_raw_message_id(event)
         if raw_hint:
             self._remember_event(event, raw_hint, target=target)
-        # 先做 vuin→openid 归一化，再插入 at_sender 的 mention：at_sender 用的是
-        # openid，若再归一化一次会被误判成 vuin（openid 也可能全为数字）。
+        # 先归一化出站段（at 段目标换成 openid，保留为 at 段），再补
+        # at_sender 的 at 段。含 at 的群聊纯文本消息在发送前转成 Markdown
+        # （msg_type=2，官方群聊仅 Markdown 消息支持 <qqbot-at-user> 真 @）。
         msg = self._normalize_outbound(self._to_message(message))
         if at_sender:
             msg = self._apply_at_sender(msg, event, target)
@@ -264,7 +266,9 @@ class QQTransport:
 
         results = []
         for part in parts:
-            adapter_message = part.to_adapter()
+            adapter_message = self._part_to_adapter(part, target)
+            if adapter_message is None:
+                continue
             slot = await self._reserve_slot(target, explicit_msg_id)
             if slot is not None:
                 params = {'msg_id': slot.message_id, 'msg_seq': slot.msg_seq}
@@ -392,26 +396,47 @@ class QQTransport:
             return Message(message)
         return Message(str(message))
 
+    def _openid_for_at(self, target: Any) -> Optional[str]:
+        """把 at 段目标（vuin 数字串或已是 openid）换成 openid。
+
+        换不到时返回 None 并打 warning：宁可丢掉这次 @，也不要把原生 vuin
+        或未知 id 拼成 at 标签发到群里变成死链。
+        """
+        text = str(target).strip()
+        if not text:
+            return None
+        if not text.isdigit():
+            return text
+        try:
+            return self._openid_for_vuin(int(text))
+        except Exception as exc:
+            logger.warning(
+                f'at 目标 {text} 无法换成 openid，丢弃该 @ 段：{exc}')
+            return None
+
     def _normalize_outbound(self, message: Message) -> Message:
-        """把出站消息里的 vuin（at）换成 openid，reply 的 int id 换成原始 id。"""
+        """出站段整形：``reply`` 反查原始 id；``at`` 目标换成 openid。
+
+        群聊里 @ 指定成员只有 Markdown 消息（``msg_type=2``）支持，格式是
+        ``<qqbot-at-user id="member_openid" />``；旧 ``<@openid>`` 协议已被官方
+        标记弃用，文本消息里发出去只会原样显示。因此：
+        - ``at`` 用户：把 vuin / openid 统一成 openid，保留为 ``at`` 段，
+          在 :meth:`_part_to_adapter` 中按整条消息是否为纯文本决定是否转 Markdown；
+          目标无法解析时丢弃（避免把原生数字 ID 当 openid 发出）；
+        - ``at all``：降级为纯文本 ``@全体成员``。
+        """
         normalized = Message()
         for segment in message:
             if segment.type == 'at':
                 target = str(segment.data.get('qq', '')).strip()
-                if target == 'all' or not target.isdigit():
-                    normalized.append(segment)
-                    continue
-                try:
-                    openid = self._openid_for_vuin(int(target))
-                except LookupError as exc:
-                    logger.warning(
-                        f'出站 at 段无法把 vuin={target} 换成 openid，'
-                        f'退化为纯文本：{exc}')
-                    normalized.append(MessageSegment.text(f'@{target} '))
-                    continue
-                normalized.append(
-                    MessageSegment(type_='at', data={'qq': openid}))
-            elif segment.type == 'reply':
+                if target == 'all':
+                    normalized.append(MessageSegment.text('@全体成员 '))
+                else:
+                    openid = self._openid_for_at(target)
+                    if openid:
+                        normalized.append(MessageSegment.at(openid))
+                continue
+            if segment.type == 'reply':
                 reply_id = segment.data.get('id')
                 raw = None
                 if reply_id is not None and str(reply_id).isdigit():
@@ -429,21 +454,62 @@ class QQTransport:
                 normalized.append(segment)
         return normalized
 
+    #: 能放进 Markdown 消息的段；图片/语音等媒体不能与 ``msg_type=2`` 同条。
+    _MARKDOWN_SEGMENT_TYPES = frozenset({'text', 'at', 'reply'})
+
+    def _can_markdown(self, message: Message) -> bool:
+        return bool(message) and all(
+            segment.type in self._MARKDOWN_SEGMENT_TYPES for segment in message)
+
+    def _to_markdown(self, message: Message) -> str:
+        chunks = []
+        for segment in message:
+            if segment.type == 'text':
+                chunks.append(str(segment.data.get('text', '')))
+            elif segment.type == 'at':
+                target = str(segment.data.get('qq', '')).strip()
+                if target == 'all':
+                    chunks.append('<qqbot-at-everyone />')
+                elif target:
+                    chunks.append(f'<qqbot-at-user id="{target}" />')
+        return ''.join(chunks)
+
+    def _part_to_adapter(self, part: Message, target: SendTarget):
+        has_at = any(segment.type == 'at' for segment in part)
+        if has_at and not target.is_private and self._can_markdown(part):
+            converted = Message([MessageSegment(
+                type_='markdown', data={'content': self._to_markdown(part)})])
+            for segment in part:
+                if segment.type == 'reply':
+                    converted.append(segment)
+            return converted.to_adapter()
+        if has_at:
+            logger.warning(
+                '当前消息无法使用 Markdown 真 @（含图片等媒体段或私聊），已丢弃 at 段')
+            stripped = Message([segment for segment in part
+                                if segment.type != 'at'])
+            if not stripped:
+                return None
+            return stripped.to_adapter()
+        return part.to_adapter()
+
     def _apply_at_sender(self, message: Message, event,
                          target: SendTarget) -> Message:
+        """群聊纯文本消息里在消息前加真正的 at 段 @ 发送者。
+
+        群聊真 @ 需要整条消息走 Markdown（``<qqbot-at-user>``）；
+        含图片等媒体段、私聊或身份缺失时退回昵称前缀，避免额外拆条或
+        发出无法渲染的文本标签。
+        """
+        if (not target.is_private and target.user_openid
+                and self._can_markdown(message)):
+            return Message([MessageSegment.at(target.user_openid),
+                            MessageSegment.text(' ')]) + message
+
         nickname = ''
         sender = event.get('sender') if hasattr(event, 'get') else None
         if sender:
             nickname = sender.get('nickname') or sender.get('card') or ''
-
-        if not target.is_private and target.user_openid:
-            try:
-                mention = MessageSegment(
-                    type_='at', data={'qq': target.user_openid})
-                return Message([mention, MessageSegment.text(' ')]) + message
-            except Exception as exc:  # 渲染失败不能静默吞掉
-                logger.warning(
-                    f'at_sender 渲染失败，退化为昵称前缀：{exc!r}')
 
         if not nickname:
             logger.warning('at_sender 退化为昵称前缀失败：事件没有 nickname')
