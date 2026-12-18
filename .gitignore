@@ -29,6 +29,7 @@ hoshino/modules/kanna_connection_redive_2
 hoshino/modules/pcr-account
 hoshino/modules/pcr-query
 hoshino/modules/autopcr
+hoshino/modules/pcr-data
 
 # log
 log/
