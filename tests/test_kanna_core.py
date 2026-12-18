@@ -118,7 +118,21 @@ GROUP_OPENID = '99990000AAAABBBBCCCCDDDDEEEEFFFF'
 
 def text_of(adapter_message):
     extract = getattr(adapter_message, 'extract_plain_text', None)
-    return extract() if callable(extract) else str(adapter_message)
+    if not callable(extract):
+        return str(adapter_message)
+    parts = [extract()]
+    # 群聊 at_sender 走 Markdown 的 <qqbot-at-user>，extract_plain_text() 读不到
+    # markdown.content，这里补读，否则断言 @ 文案时会得到空串。
+    for segment in adapter_message:
+        if getattr(segment, 'type', None) != 'markdown':
+            continue
+        markdown = segment.data.get('markdown')
+        content = getattr(markdown, 'content', None)
+        if content is None and isinstance(markdown, dict):
+            content = markdown.get('content', '')
+        if content:
+            parts.append(content)
+    return ''.join(parts)
 
 
 class FakeStore:

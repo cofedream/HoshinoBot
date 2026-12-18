@@ -212,7 +212,8 @@ VOID_OPENID = 'BEEF00AA000000000000000000000000'
 OTHER_OPENID = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
 IMPORTED_OPENID = 'A' * 32
 IMPORTED_VUIN = 222222222
-NOW = datetime(2026, 12, 2, 0, 0, tzinfo=timezone.utc)
+# /注册 命令按真实时间核销，沙箱里的认领码也要用当前时间签发，不能用固定日期。
+NOW = datetime.now(timezone.utc)
 
 config.SUPERUSERS = [TARGET]
 config.SELF_ID = SELF_ID
