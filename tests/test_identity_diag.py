@@ -93,6 +93,16 @@ def test_format_status_group_prints_group_mapping(store):
     assert '当前虚拟值(群/频道)' in text
 
 
+def test_format_public_status_only_shows_user_virtual_value(store):
+    vuin = store.openid_to_vuin(OPENID_USER)
+    text = identity_diag.format_public_status(user_vuin=vuin)
+
+    assert str(vuin) in text
+    assert OPENID_USER not in text
+    assert '真实值' not in text
+    assert '群/频道' not in text
+
+
 # --------------------------------------------------------------- handler
 
 
@@ -121,14 +131,22 @@ async def test_me_prints_group_mapping_in_group(wired):
 
 
 @async_test
-async def test_me_denies_non_superuser(wired, monkeypatch):
-    owner_vuin = wired.openid_to_vuin(OPENID_USER)
+async def test_me_non_superuser_only_sees_user_virtual_value(wired, monkeypatch):
+    user_vuin = wired.openid_to_vuin(OPENID_USER)
+    group_vuin = wired.register_group(OPENID_GROUP)
     monkeypatch.setattr(config, 'SUPERUSERS', [])
     session = await run_handler(
         identity_diag.handle_me,
-        FakeSession({'message_type': 'private', 'user_id': owner_vuin}))
+        FakeSession({'message_type': 'group', 'user_id': user_vuin,
+                     'group_id': group_vuin}))
 
-    assert '仅超级用户' in session.messages[-1]
+    text = session.messages[-1]
+    assert str(user_vuin) in text
+    assert OPENID_USER not in text
+    assert OPENID_GROUP not in text
+    assert str(group_vuin) not in text
+    assert '真实值' not in text
+    assert '群/频道' not in text
 
 
 @async_test
@@ -232,11 +250,14 @@ async def main():
     assert handled is True, out
     assert out and GROUP_OPENID in out[-1] and str(group_vuin) in out[-1], out
 
-    # 3) 非超管：明确拒绝，且不泄露映射。
+    # 3) 非超管：只看到自己的用户虚拟值，不含 openid 与群映射。
     outsider = store.openid_to_vuin('D' * 32)
-    handled, out = await dispatch('/me', outsider)
+    handled, out = await dispatch('/me', outsider, group=group_vuin)
     assert handled is True, out
-    assert out and '仅超级用户' in out[-1], out
+    assert out and str(outsider) in out[-1], out
+    assert 'D' * 32 not in out[-1], out
+    assert GROUP_OPENID not in out[-1] and str(group_vuin) not in out[-1], out
+    assert '群/频道' not in out[-1] and '真实值' not in out[-1], out
 
     # 4) /bind 不再是命令：分发器不接管，身份库不变。
     handled, out = await dispatch('/bind ' + str(owner_vuin) + ' 444444444', owner_vuin)

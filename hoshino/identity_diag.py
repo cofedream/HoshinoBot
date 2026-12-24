@@ -8,9 +8,10 @@ openid 永远得到同一个 vuin，因此没有"运行期改号"的需求。和
 
 边界：
 
-- 只认 ``SUPERUSERS`` 里的 vuin；其他人得到明确拒绝，不会被静默忽略。
-- 输出包含 **openid**（身份库内部值）。在群里执行等于把 openid 给群成员看，
-  和 Gensokyo 一样，请视场合使用。
+- 超级用户（``SUPERUSERS`` 里的 vuin）看到完整映射：用户真实值/虚拟值，
+  群聊里还有群/频道真实值/虚拟值。
+- 普通成员只看到自己的用户虚拟值（vuin），看不到真实值（openid），
+  也看不到群/频道映射。
 - 与 :mod:`hoshino.claim` 一样是**基座能力**，注册在 :func:`hoshino.init` 末尾，
   不受插件 ``enable/disable`` 影响。
 """
@@ -19,8 +20,8 @@ from __future__ import annotations
 
 __all__ = [
     'NO_IDENTITY_MESSAGE',
-    'NOT_SUPERUSER_MESSAGE',
     'UNAVAILABLE_MESSAGE',
+    'format_public_status',
     'format_status',
     'handle_me',
     'register',
@@ -30,7 +31,6 @@ from hoshino import log
 
 logger = log.new_logger('hoshino.identity_diag')
 
-NOT_SUPERUSER_MESSAGE = '仅超级用户可用（SUPERUSERS 填的是 vuin）。'
 UNAVAILABLE_MESSAGE = '身份库不可用（HOSHINO_IDMAP_DB 未配置或打不开），请联系管理员。'
 NO_IDENTITY_MESSAGE = '拿不到当前身份：事件里没有 user_id（vuin）。'
 
@@ -71,6 +71,14 @@ def _vuin(ctx, key: str) -> int | None:
 # ------------------------------------------------------------------- 展示
 
 
+def format_public_status(*, user_vuin: int) -> str:
+    """普通成员可见的状态文本：只有当前用户的虚拟值，不含真实值与群映射。"""
+    return '\n'.join([
+        '目前状态:',
+        f'当前虚拟值(用户) {user_vuin}',
+    ])
+
+
 def format_status(store, *, user_vuin: int, group_vuin: int | None = None) -> str:
     """Gensokyo ``/me`` 同形的状态文本；群聊里多两行群/频道映射。"""
     lines = [
@@ -94,9 +102,14 @@ def _real_value(store, vuin: int) -> str:
 
 
 async def handle_me(session) -> None:
-    """``/me``：打印当前用户/群的映射。"""
+    """``/me``：超管看完整映射；普通成员只看自己的用户虚拟值。"""
+    user_vuin = _vuin(session.ctx, 'user_id')
+    if user_vuin is None:
+        session.finish(NO_IDENTITY_MESSAGE)
+        return
+
     if not _is_superuser(session.ctx):
-        session.finish(NOT_SUPERUSER_MESSAGE)
+        session.finish(format_public_status(user_vuin=user_vuin))
         return
 
     store = _live_store()
@@ -104,10 +117,6 @@ async def handle_me(session) -> None:
         session.finish(UNAVAILABLE_MESSAGE)
         return
 
-    user_vuin = _vuin(session.ctx, 'user_id')
-    if user_vuin is None:
-        session.finish(NO_IDENTITY_MESSAGE)
-        return
     group_vuin = None
     if session.ctx.get('message_type') == 'group':
         group_vuin = _vuin(session.ctx, 'group_id')
