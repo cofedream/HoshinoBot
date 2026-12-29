@@ -325,7 +325,7 @@ Windows 可以用「任务计划程序」或 NSSM 把 `run.py` 注册成开机�
 
 没反应时按顺序查：是不是没 @；群有没有开「接收全部消息」；是否触发了被动回复配额（每条消息 5 次，管理员 50 次，60 分钟窗口）；日志里有没有事件。
 
-### 9. 扩展模块：kanna / pcr-query / autopcr / pcr-friends
+### 9. 扩展模块：kanna / pcr-query / pcr-friends
 
 这些模块不在本仓库里，需要单独 clone（或从本地 checkout 软链）到 `hoshino/modules/`：
 
