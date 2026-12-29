@@ -30,6 +30,7 @@ hoshino/modules/pcr-account
 hoshino/modules/pcr-query
 hoshino/modules/autopcr
 hoshino/modules/pcr-data
+hoshino/modules/pcr-friends
 
 # log
 log/
