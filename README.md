@@ -325,9 +325,9 @@ Windows 可以用「任务计划程序」或 NSSM 把 `run.py` 注册成开机�
 
 没反应时按顺序查：是不是没 @；群有没有开「接收全部消息」；是否触发了被动回复配额（每条消息 5 次，管理员 50 次，60 分钟窗口）；日志里有没有事件。
 
-### 9. 扩展模块：kanna / pcr-query
+### 9. 扩展模块：kanna / pcr-query / autopcr / pcr-friends
 
-这两个模块不在本仓库里，需要单独 clone 到 `hoshino/modules/`：
+这些模块不在本仓库里，需要单独 clone（或从本地 checkout 软链）到 `hoshino/modules/`：
 
 ```bash
 cd hoshino/modules
@@ -344,11 +344,15 @@ git clone https://github.com/SonderXiaoming/convert2img
 ```python
 'kanna_connection_redive_2',
 'pcr-query',
+# pcr-friends 的账号解析、共享会话与好友协议来自 pcr-account（同一份发行版）
+'pcr-account',
+'pcr-friends',
 ```
 
 - `pcr-query`：先复制 `config.json.example` 为 `config.json` 并填 `SESSDATA`，首次用超管发 `刷新公会总表`；它和 `pcrjjc2` 都注册 `查公会`，不要同时启用。
 - `kanna`：需要绑定游戏账号后才能用出刀/合刀/BOX；`multicq_send`、`convert2img` 只作为依赖存在，不要加入 `MODULES_ON`。
 - `autopcr`（自动清日常）：独立仓库软链到 `hoshino/modules/autopcr` 后加入 `MODULES_ON`。它会在 `AUTOPCR_SERVER_PORT`（默认 13200）自起 Web 服务提供登录/验证码/配置日常，依赖安装与环境变量见 `autopcr/README.md`。
+- `pcr-friends`（游戏内好友）：独立仓库，**尚未发布**（仓库地址与固定版本待发布时确认）；从本地 checkout 软链到 `hoshino/modules/pcr-friends` 后加入 `MODULES_ON`。它只提供好友指令与输出（Service `好友`，bundle `pcr好友`，默认启用、可见），账号解析、共享登录会话与好友协议全部复用 `pcr-account`，所以还要把 `pcr-account` 插件壳软链到 `hoshino/modules/pcr-account` 并加入 `MODULES_ON`，bot 的 venv 里只装同一份 `pcr-account` 发行版。**带好友协议与 `重登pcr` 的 pcr-account 新版本尚未发布**：发布前用 `pip install -e /path/to/pcr-account` 或把 checkout 的 `lib/` 加进 `PYTHONPATH`；发布后再按 `pcr-friends/requirements.txt` 固定版本。命令：`查好友`、`查好友申请`、`查已发申请`（查询）与 `加好友 <viewer_id>`、`同意好友 <viewer_id>`、`拒绝好友 <viewer_id>`、`取消申请 <viewer_id>`、`删好友 <viewer_id>`（写）；群聊和私聊都可用，只操作发送者本人的默认绑定账号，当前只支持 B服/渠道服。帮助由宿主自带的 `帮助pcr好友` / `帮助好友` 提供，不注册 `好友帮助`；共享会话被顶号时提示发送 `重登pcr`（pcr-account 的账号管理指令），不会自动强制重登。别名表与部署细则见 `pcr-friends/README.md`。
 - 这几个模块会用到主动消息/私聊，群主侧要按第 1 步打开对应开关。
 
 ### 10. 官方平台限制（必读）
@@ -370,7 +374,7 @@ git clone https://github.com/SonderXiaoming/convert2img
 | 默认启用、有测试 | `botmanage`、`priconne`、`custom_qa`（自定义问答） |
 | 默认启用、部分可用 | `dice`、`groupmaster`（`anti_abuse.py` 加载失败） |
 | 默认启用、当前不可用 | `pcrclanbattle`（缺 matplotlib / NoneBot 1 API，加载失败，不影响启动） |
-| 扩展（仓库外） | `kanna_connection_redive_2`、`pcr-query`（按第 9 步安装） |
+| 扩展（仓库外） | `kanna_connection_redive_2`、`pcr-query`、`pcr-friends`（按第 9 步安装）；`pcr-account`（账号管理 / 好友依赖，见第 9 步） |
 | 未随当前启用集验证 | `kancolle`、`setu`、`translate`、`twitter`、`twitter-v2`、`mikan`、`hourcall`、`picfinder`、`deepchat`、`flac` 等 |
 
 > 状态表按 `hoshino/modules/` 与测试覆盖整理；“未验证”不等于永久不可用，但默认不开，出了问题也不在部署指南的保证范围内。
