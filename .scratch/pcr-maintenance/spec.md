@@ -119,5 +119,5 @@
   - pcr-friends：`6388cdf chore(deps): 固定 pcr-account v0.3.3`（新增 pin，README 去掉待固定说明）；
   - pcr-query：`ba49654 chore(deps): pcr-account 升级到 v0.3.3`（README 同步）。
 - HoshinoBot：`.venv` 已从 tag 安装 `pcr-account 0.3.3`（不再 editable 指向 0.3.2；`pip check` 通过、`pcr_client.__version__ == 0.3.3`）；README 的第 9 节扩展模块说明更新为 `pcr-account` v0.3.3 已发布、`pcr-friends/requirements.txt` 已固定该版本。
-- 测试与兼容性：pcr-account `208 passed, 2 skipped, 34 subtests passed`；pcr-friends `71 passed`；pcr-query `217 passed`；kanna `Ran 254 tests — OK`（均离线；pcr-friends/pcr-query/kanna 可在安装 0.3.3 后运行）。pcr-query 推送时一并包含此前本地未推送的 `43d64f5`、`39e0845` 两个提交；kanna/autopcr 推送时也包含此前各自 ahead 的 `7a68d22`/`dcd60f4`。
+- 测试与兼容性（均离线，消费方测试使用 venv 中安装的 `pcr-account 0.3.3`）：pcr-account `208 passed, 2 skipped, 34 subtests passed`；pcr-friends `71 passed`；pcr-query `217 passed`；kanna `Ran 254 tests — OK`；autopcr `66 passed, 23 subtests passed`；HoshinoBot `tests/test_pcr_friends_compat.py` `3 passed`。pcr-query 推送时一并包含此前本地未推送的 `43d64f5`、`39e0845` 两个提交；kanna/autopcr 推送时也包含此前各自 ahead 的 `7a68d22`/`dcd60f4`。
 - 说明：未创建 pcr-friends 仓库 tag；pcr-friends 的真实写操作与 `pending_list`/`request_list` 方向仍待工单 06 人工验证；运行中的 bot 需下次重启后才会从 tag 安装的包加载（代码内容与当前生效的修复一致）。
