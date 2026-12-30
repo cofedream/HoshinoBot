@@ -228,3 +228,9 @@ pcr-account 账号管理：
 - 真实响应字段与 `FriendInfo` 一致；`friend_num` 每行不同（12–38）且不等于实际列表条数 38，确认首版不依赖它；`last_login_time` 按 Asia/Shanghai 格式化。
 - `pending_list` / `request_list` 的收发方向与所有写操作尚未验证；真实登录可能使运行中的 bot 原共享会话失效，必要时用 `重登pcr` 恢复。详见工单 06 Comments。
 - Standards 代码审查没有硬性规范违反；报告中的重复性/数据团等均为判断性线索，且与现有协议层及测试隔离风格一致，本次未做代码重构。
+
+### 2026-12-30 pcr-account v0.3.3 发布与依赖固定
+
+- 用户授权发布后，pcr-account v0.3.3 已打 tag 并推送（release commit `1fe3a3d`，annotated tag `v0.3.3`）；该版本包含好友协议、`重登pcr` 与本次维护识别修复。
+- `pcr-friends/requirements.txt` 已固定 `pcr-account @ git+https://github.com/cofedream/pcr-account.git@v0.3.3`（commit `6388cdf`，已推送 origin/main）；README 的「尚未 pin」说明同步更新。
+- HoshinoBot README 第 9 节更新为 pcr-account v0.3.3 已发布、pcr-friends requirements 已固定；`.venv` 已从 tag 安装 0.3.3（`pip check` 通过）。工单 06 中真实写操作、`pending_list`/`request_list` 方向仍待人工验证。

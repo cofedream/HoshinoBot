@@ -1,6 +1,6 @@
 # 维护响应不当作会话失效或凭据过期
 
-- **Status**: 已合并到 main 并推送（2026-12-30）；未升版本/CHANGELOG/tag（未发布）
+- **Status**: 已发布 pcr-account v0.3.3（2026-12-30）；消费方 pin 已同步
 - **Issue tracker**: HoshinoBot 本地 Markdown tracker（`.scratch/pcr-maintenance/`）
 - **代码分支**: `pcr-account`、`pcr-friends` 各自 `fix/pcr-maintenance-classification`
 - **领域文档**: `pcr-account` 的 `README.md`、`GLOSSARY.md`、`docs/adr/0001`、`0003`、`0004`
@@ -109,3 +109,15 @@
   - HoshinoBot：`dsh-ade6a977-81b7`、`fix/priconne-default-off-news-comic`、`feat/pcr-friends`、`ticket/05-hoshinobot-integration`（后两者提交已以等价补丁在 main，`git cherry` 全为 `-`）；
   - 顺带清理 autopcr、kanna_connection_redive_2、pcr-query 中已合并进 main 的冗余分支；pcr-query 未合并的 `dsh-dc76a171-dcda` 保留。
 - 未升 pcr-account 版本、未打 tag、未更新消费方依赖 pin；运行中的 HoshinoBot 已由用户重启确认提示正常。
+
+### 2026-12-30 v0.3.3 发布
+
+- pcr-account：`1fe3a3d chore(release): 发布 pcr-account 0.3.3`；annotated tag `v0.3.3`（tag object `0c2f16d`，指向 `1fe3a3d`），`main` 与 tag 已推送 origin；`pyproject.toml`、`CHANGELOG.md`、`README.md` 同步到 0.3.3。
+- 消费方 pin 已统一到 `pcr-account v0.3.3` 并推送 origin/main：
+  - kanna：`8c04006 chore(deps): pcr-account 升级到 v0.3.3`（README 同步）；
+  - autopcr：`98072f0 chore(deps): pcr-account 升级到 v0.3.3`（README 同步，说明 0.3.3 的维护识别）；
+  - pcr-friends：`6388cdf chore(deps): 固定 pcr-account v0.3.3`（新增 pin，README 去掉待固定说明）；
+  - pcr-query：`ba49654 chore(deps): pcr-account 升级到 v0.3.3`（README 同步）。
+- HoshinoBot：`.venv` 已从 tag 安装 `pcr-account 0.3.3`（不再 editable 指向 0.3.2；`pip check` 通过、`pcr_client.__version__ == 0.3.3`）；README 的第 9 节扩展模块说明更新为 `pcr-account` v0.3.3 已发布、`pcr-friends/requirements.txt` 已固定该版本。
+- 测试与兼容性：pcr-account `208 passed, 2 skipped, 34 subtests passed`；pcr-friends `71 passed`；pcr-query `217 passed`；kanna `Ran 254 tests — OK`（均离线；pcr-friends/pcr-query/kanna 可在安装 0.3.3 后运行）。pcr-query 推送时一并包含此前本地未推送的 `43d64f5`、`39e0845` 两个提交；kanna/autopcr 推送时也包含此前各自 ahead 的 `7a68d22`/`dcd60f4`。
+- 说明：未创建 pcr-friends 仓库 tag；pcr-friends 的真实写操作与 `pending_list`/`request_list` 方向仍待工单 06 人工验证；运行中的 bot 需下次重启后才会从 tag 安装的包加载（代码内容与当前生效的修复一致）。

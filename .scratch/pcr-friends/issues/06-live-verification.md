@@ -40,3 +40,10 @@ Repo: HoshinoBot
 - 处置（本地配置，均未提交）：创建 `hoshino/modules/pcr-friends` 指向 `/home/coffee/Projects/github/pcr-friends`；在 `hoshino/config/__bot__.py` 的 `MODULES_ON` 加入 `pcr-friends`；在 HoshinoBot venv 中以 editable 方式安装 pcr-account 的 main checkout（`pip install --no-deps --no-build-isolation -e`；版本号仍为 0.3.2，未发布、未改 pin）。
 - 验证：`HOSHINO_INIT_ONLY=1` 加载成功模块列表含 `pcr-account`、`pcr-friends`，`好友` 与 `账号管理` Service 已注册；`tests/test_pcr_friends_compat.py` 3 passed。
 - 仍需：重启当前正在运行的 HoshinoBot 进程后配置才生效；真实账号的写操作、`pending_list`/`request_list` 方向、版本号/CHANGELOG/tag/push/依赖 pin 仍待用户确认。
+
+### 2026-12-30 发布与依赖固定（用户授权）
+
+- 用户授权后完成 pcr-account v0.3.3 发布：`1fe3a3d chore(release): 发布 pcr-account 0.3.3`，annotated tag `v0.3.3`，main 与 tag 已推送。
+- `pcr-friends/requirements.txt` 固定 `pcr-account @ git+https://github.com/cofedream/pcr-account.git@v0.3.3`（commit `6388cdf`，已推送）；README 安装说明同步更新。
+- 消费方同步：kanna `8c04006`、autopcr `98072f0`、pcr-query `ba49654` 均改为 v0.3.3 并推送；HoshinoBot `.venv` 已从 tag 安装 0.3.3（`pip check` 通过），README 第 9 节说明更新。
+- 仍待人工：`pending_list`/`request_list` 收发方向、好友写操作真实流程；HoshinoBot 当前进程需重启后才会加载 tag 安装的包（代码内容与已生效修复一致）。工单保持 `ready-for-human`。
