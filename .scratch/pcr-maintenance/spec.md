@@ -1,6 +1,6 @@
 # 维护响应不当作会话失效或凭据过期
 
-- **Status**: 已实现并验证（2026-12-30）；未发布（版本/CHANGELOG/tag/push 未做）
+- **Status**: 已合并到 main 并推送（2026-12-30）；未升版本/CHANGELOG/tag（未发布）
 - **Issue tracker**: HoshinoBot 本地 Markdown tracker（`.scratch/pcr-maintenance/`）
 - **代码分支**: `pcr-account`、`pcr-friends` 各自 `fix/pcr-maintenance-classification`
 - **领域文档**: `pcr-account` 的 `README.md`、`GLOSSARY.md`、`docs/adr/0001`、`0003`、`0004`
@@ -95,4 +95,17 @@
 - 验证结果：pcr-account `208 passed, 2 skipped, 34 subtests passed`；pcr-friends `71 passed`；kanna `Ran 254 tests — OK`；HoshinoBot `tests/test_pcr_friends_compat.py` `3 passed`（设置 `HOSHINO_PCR_FRIENDS_ROOT`/`HOSHINO_PCR_ACCOUNT_ROOT`）。
 - 独立复核（工单 03）通过：离线 fake `101 + status 3 + 标题「维护」` 下 `BCRClient.callapi` 抛 `MaintenanceError`、`session_invalid=False`、共享会话保持有效、日志仅 WARNING；`ClientSession` 不调用 `get_access_key`、不写缓存、不发布会话；同 `status 3` 但「回到标题界面」仍为 `SessionExpiredError`/`session_invalid=True`；`check_dangerous` 的维护 `ApiException` 不会再变成 `NeedRefreshError`。
 - 已知低风险遗留（本次范围外，未改）：`probe_client` 仍把 `MaintenanceError` 当普通异常重试，极端边界（登录成功后、`load_index` 探活时刚好进入维护）会由 `check_client` 返回 `None` 并转成 `UnknowError`；kanna `start_monitor_session` 对任意异常会 `is_force=True` 重试一次（维护时只多发一次登录请求，不会过码循环）；kanna/pcr-account 壳等其它插件的通用异常日志仍可能输出堆栈。均不违反本次工单验收。
-- 发布状态：未修改版本号、CHANGELOG、消费方依赖 pin，未 tag/push/PR；运行中的 HoshinoBot 仍需重启并确认使用上述分支/提交后才会生效。
+- 发布状态：修复分支已 `--no-ff` 合并到 main 并推送；未修改版本号、CHANGELOG、消费方依赖 pin，未 tag/PR。
+
+### 2026-12-30 合并、推送与分支清理
+
+- 合并到 main 并推送 origin/main：
+  - pcr-account：`dec0815 Merge fix/pcr-maintenance-classification: 维护响应不当作会话失效或凭据过期`（内容提交 `33ec98e`）；
+  - pcr-friends：`da80d66 Merge fix/pcr-maintenance-classification: 维护错误直接返回可读提示并降噪日志`（内容提交 `6543bbf`）；
+  - HoshinoBot tracker：`0378742 docs(pcr-maintenance): 记录维护识别修复的 spec、工单与验证结果`。
+- 删除本地已合并/等价冗余分支：
+  - pcr-account：`fix/pcr-maintenance-classification`、`feat/pcr-friends`、`feat/shared-login-session`、`fix/clan-top-session-false-positive`、`ticket/01-pcr-friends-protocol`、`ticket/01-shared-session-core`、`ticket/02-pcr-friends-relogin`；
+  - pcr-friends：`fix/pcr-maintenance-classification`、`feat/pcr-friends`、`ticket/03-pcr-friends-query`、`ticket/04-pcr-friends-write`；
+  - HoshinoBot：`dsh-ade6a977-81b7`、`fix/priconne-default-off-news-comic`、`feat/pcr-friends`、`ticket/05-hoshinobot-integration`（后两者提交已以等价补丁在 main，`git cherry` 全为 `-`）；
+  - 顺带清理 autopcr、kanna_connection_redive_2、pcr-query 中已合并进 main 的冗余分支；pcr-query 未合并的 `dsh-dc76a171-dcda` 保留。
+- 未升 pcr-account 版本、未打 tag、未更新消费方依赖 pin；运行中的 HoshinoBot 已由用户重启确认提示正常。
