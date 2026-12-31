@@ -246,3 +246,8 @@ pcr-account 账号管理：
 - 修复提交 `1f50d4a` 后发布 pcr-account 0.3.4：release commit `ceb7be1`、annotated tag `v0.3.4`（本地已打，尚未 push）；`pyproject.toml` 版本 0.3.4，CHANGELOG/README 同步更新。
 - pcr-friends 的 `requirements.txt` 与 README 已从 v0.3.3 改为 v0.3.4（commit `ae29f50`）；HoshinoBot `.venv` 为 editable 本地 0.3.4，回归通过（pcr-account 211 passed、pcr-friends 71 passed、HoshinoBot 兼容 3 passed）。
 - 未 push、未重启 bot；待用户确认后执行。
+
+### 2026-12-31 推送与远端合并
+
+- 已推送 pcr-account `main`（`13adb01`，合并远端 `7088dfb` 台服引继）、tag `v0.3.4`（`ceb7be1`）、pcr-friends `main`（`ae29f50`）与 HoshinoBot 文档提交。
+- 远端合并时 CHANGELOG 保留 `Unreleased`（台服引继）在上、`0.3.4`（好友空响应修复）在下；`v0.3.4` 仅含好友空响应修复发布。回归结果同工单 06；运行中的 bot 仍需重启。

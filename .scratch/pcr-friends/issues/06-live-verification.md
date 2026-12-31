@@ -62,3 +62,10 @@ Repo: HoshinoBot
 - pcr-friends `requirements.txt` 与 README 已固定 `pcr-account @ git+https://github.com/cofedream/pcr-account.git@v0.3.4`（commit `ae29f50`）。
 - HoshinoBot `.venv` 已重新以 editable 方式安装本地 pcr-account 0.3.4（版本 0.3.4、`pip check` 通过）；`pcr-account` 211 passed、`pcr-friends` 71 passed、`tests/test_pcr_friends_compat.py` 3 passed。
 - 待用户确认：push pcr-account `main` + `v0.3.4` tag、push pcr-friends `main`（远端 tag 存在后 `pip install -r requirements.txt` 才能按 v0.3.4 安装）；重启运行中的 HoshinoBot 进程。
+
+### 2026-12-31 推送结果与远端合并
+
+- 用户确认后已推送：pcr-account `main`（合并远端台服引继功能提交 `7088dfb` 后的 merge commit `13adb01`，tag `v0.3.4` 指向发布提交 `ceb7be1`）；pcr-friends `main`（`ae29f50`）；HoshinoBot 文档提交（`359575b`）。
+- 推送 `pcr-account main` 时远端已有 `7088dfb feat(tw)`，按 merge 集成：CHANGELOG 保留 `Unreleased`（台服引继）在上、`0.3.4`（好友空响应修复）在下；`v0.3.4` tag 仍是不含台服引继功能的修复发布。
+- 合并后回归：pcr-account `297 passed, 2 skipped`（另有既有的 `test_shared_tw_http_client_uses_tls_verification` 在本会话代理环境变量下失败，干净的 `origin/main` 上同样失败，与本次改动无关）；pcr-friends `71 passed`；HoshinoBot 兼容 `3 passed`；kanna 测试仅既有 `test_kanna_command_matrix_runs_offline` 失败。
+- 远端 tag `v0.3.4` 已可安装；HoshinoBot `.venv` 为 editable 本地 0.3.4（含合并后的代码）；运行中的 bot 进程仍需重启。
