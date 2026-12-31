@@ -47,3 +47,11 @@ Repo: HoshinoBot
 - `pcr-friends/requirements.txt` 固定 `pcr-account @ git+https://github.com/cofedream/pcr-account.git@v0.3.3`（commit `6388cdf`，已推送）；README 安装说明同步更新。
 - 消费方同步：kanna `8c04006`、autopcr `98072f0`、pcr-query `ba49654` 均改为 v0.3.3 并推送；HoshinoBot `.venv` 已从 tag 安装 0.3.3（`pip check` 通过），README 第 9 节说明更新。
 - 仍待人工：`pending_list`/`request_list` 收发方向、好友写操作真实流程；HoshinoBot 当前进程需重启后才会加载 tag 安装的包（代码内容与已生效修复一致）。工单保持 `ready-for-human`。
+
+### 2026-12-31 删除好友报错：成功空响应被误判为网络异常
+
+- 现象：用户发送 `删除好友 1128516805182`，日志出现 `NoneResponseError` → `DetailHttpError: 网络异常，请稍后再试`，用户收到“操作失败”。真实响应为 `result_code=1`（成功）且 `data=[]`。
+- 根因：`pcr-account` 的 `BCRClient.callapi` 把任何空 `data` 都抛 `NoneResponseError`；`friend/accept`、`friend/reject`、`friend/cancel`、`friend/remove` 成功时 `data` 为空（`[]`/`{}`），响应模型也是空模型。请求本身正确（`friend/remove` 且 `target_viewer_id` 正确编码），不是请求发错。
+- 修复：`pcr-account` 的 `callapi` 在 `data` 为空且 `result_code=1` 时返回空响应 `{}`（`request.header` 时连 `data_headers` 返回）；非成功码的空 `data` 仍报错。新增 `tests/test_client.py` 空成功/空失败用例与 `tests/test_friend_protocol.py` 用真实 `friend/remove` 响应重放的回归用例。
+- 验证：用日志响应做离线重放，修复前报 `DetailHttpError`、修复后 `friend_remove` 返回 `FriendRemoveResponse` 且用户文案为 `已删除好友 1128516805182。`；`pcr-account` 211 passed，`pcr-friends` 71 passed，HoshinoBot `tests/test_pcr_friends_compat.py` 3 passed。
+- 待确认：pcr-account 版本号/CHANGELOG/tag/push、pcr-friends 依赖 pin、HoshinoBot 重启；未获确认前不执行发布动作。

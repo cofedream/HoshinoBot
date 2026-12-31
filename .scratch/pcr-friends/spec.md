@@ -234,3 +234,9 @@ pcr-account 账号管理：
 - 用户授权发布后，pcr-account v0.3.3 已打 tag 并推送（release commit `1fe3a3d`，annotated tag `v0.3.3`）；该版本包含好友协议、`重登pcr` 与本次维护识别修复。
 - `pcr-friends/requirements.txt` 已固定 `pcr-account @ git+https://github.com/cofedream/pcr-account.git@v0.3.3`（commit `6388cdf`，已推送 origin/main）；README 的「尚未 pin」说明同步更新。
 - HoshinoBot README 第 9 节更新为 pcr-account v0.3.3 已发布、pcr-friends requirements 已固定；`.venv` 已从 tag 安装 0.3.3（`pip check` 通过）。工单 06 中真实写操作、`pending_list`/`request_list` 方向仍待人工验证。
+
+### 2026-12-31 删除好友报错：成功空响应被误判为网络异常
+
+- 用户手动验证删除好友时触发：`friend/remove` 成功响应 `result_code=1`、`data=[]`，但 `pcr-account` 的 `BCRClient.callapi` 把空 `data` 当 `NoneResponseError`，最终变成“操作失败：网络异常，请稍后再试”。
+- 修复 `pcr-account`：`callapi` 在 `result_code=1` 时接受空 `data` 并返回空响应 `{}`（`request.header` 时附 `data_headers`），非成功码仍按无响应处理；补了离线重放真实响应的回归测试。`friend/accept`、`friend/reject`、`friend/cancel`、`friend/remove` 都走同一空响应路径，均覆盖。
+- 未改 pcr-friends 业务逻辑、未做版本号/CHANGELOG/tag/push/依赖 pin；这些发布动作仍待用户确认。详见工单 06 Comments。
