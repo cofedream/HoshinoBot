@@ -240,3 +240,9 @@ pcr-account 账号管理：
 - 用户手动验证删除好友时触发：`friend/remove` 成功响应 `result_code=1`、`data=[]`，但 `pcr-account` 的 `BCRClient.callapi` 把空 `data` 当 `NoneResponseError`，最终变成“操作失败：网络异常，请稍后再试”。
 - 修复 `pcr-account`：`callapi` 在 `result_code=1` 时接受空 `data` 并返回空响应 `{}`（`request.header` 时附 `data_headers`），非成功码仍按无响应处理；补了离线重放真实响应的回归测试。`friend/accept`、`friend/reject`、`friend/cancel`、`friend/remove` 都走同一空响应路径，均覆盖。
 - 未改 pcr-friends 业务逻辑、未做版本号/CHANGELOG/tag/push/依赖 pin；这些发布动作仍待用户确认。详见工单 06 Comments。
+
+### 2026-12-31 pcr-account v0.3.4 与 pcr-friends 依赖 pin
+
+- 修复提交 `1f50d4a` 后发布 pcr-account 0.3.4：release commit `ceb7be1`、annotated tag `v0.3.4`（本地已打，尚未 push）；`pyproject.toml` 版本 0.3.4，CHANGELOG/README 同步更新。
+- pcr-friends 的 `requirements.txt` 与 README 已从 v0.3.3 改为 v0.3.4（commit `ae29f50`）；HoshinoBot `.venv` 为 editable 本地 0.3.4，回归通过（pcr-account 211 passed、pcr-friends 71 passed、HoshinoBot 兼容 3 passed）。
+- 未 push、未重启 bot；待用户确认后执行。

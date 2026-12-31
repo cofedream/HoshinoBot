@@ -55,3 +55,10 @@ Repo: HoshinoBot
 - 修复：`pcr-account` 的 `callapi` 在 `data` 为空且 `result_code=1` 时返回空响应 `{}`（`request.header` 时连 `data_headers` 返回）；非成功码的空 `data` 仍报错。新增 `tests/test_client.py` 空成功/空失败用例与 `tests/test_friend_protocol.py` 用真实 `friend/remove` 响应重放的回归用例。
 - 验证：用日志响应做离线重放，修复前报 `DetailHttpError`、修复后 `friend_remove` 返回 `FriendRemoveResponse` 且用户文案为 `已删除好友 1128516805182。`；`pcr-account` 211 passed，`pcr-friends` 71 passed，HoshinoBot `tests/test_pcr_friends_compat.py` 3 passed。
 - 待确认：pcr-account 版本号/CHANGELOG/tag/push、pcr-friends 依赖 pin、HoshinoBot 重启；未获确认前不执行发布动作。
+
+### 2026-12-31 pcr-account v0.3.4 与 pcr-friends 依赖 pin
+
+- 用户要求修复“pcr-friends 按版本号引入 pcr-account”的发布链路：在修复提交 `1f50d4a` 之上发布 pcr-account 0.3.4（release commit `ceb7be1`，annotated tag `v0.3.4` 已在本地创建，尚未 push；CHANGELOG 与 README 已更新）。
+- pcr-friends `requirements.txt` 与 README 已固定 `pcr-account @ git+https://github.com/cofedream/pcr-account.git@v0.3.4`（commit `ae29f50`）。
+- HoshinoBot `.venv` 已重新以 editable 方式安装本地 pcr-account 0.3.4（版本 0.3.4、`pip check` 通过）；`pcr-account` 211 passed、`pcr-friends` 71 passed、`tests/test_pcr_friends_compat.py` 3 passed。
+- 待用户确认：push pcr-account `main` + `v0.3.4` tag、push pcr-friends `main`（远端 tag 存在后 `pip install -r requirements.txt` 才能按 v0.3.4 安装）；重启运行中的 HoshinoBot 进程。
